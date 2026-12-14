@@ -9,6 +9,7 @@
 #include "cmd/shell.hpp"
 #include "cmd/inspect.hpp"
 #include "cmd/fp.hpp"
+#include "cmd/grep.hpp"
 #include "core/config.hpp"
 #include "core/ui.hpp"
 #include "core/util.hpp"
@@ -42,6 +43,7 @@ static void printHelp() {
         "\n"
         "record and share your work\n"
         "   status                        uncommitted changes and unpushed commits\n"
+        "   grep [-a] <text>              search rules, text, tags and variables (-a = every local deck)\n"
         "   diff                          show what changed since the last commit\n"
         "   commit -m <msg>               record your local edits\n"
         "   push [dry] [-y] [force]       send your commits to Castle\n"
@@ -55,7 +57,7 @@ static void printHelp() {
         "   rm -d <deck> [-y]             delete a deck\n"
         "\n"
         "compare\n"
-        "   fp -c <original> <deck>       similarity %  [-bp|-logic|-art|-pos|-color|-var|-title|-id]\n"
+        "   fp -c <original> <deck>       similarity %  [-bp|-logic|..|-why <blueprint>]\n"
         "\n"
         "editor (WIP)\n"
         "   deploy [nick|title]           find and sync a deck, then serve the card editor at localhost:1234 (scene, blueprints, variables)\n"
@@ -92,6 +94,7 @@ static int dispatch(std::vector<std::string> a) {
     if (cmd == "sh") return shellCmd();  // logs in only when a command needs it
     if (cmd == "status") return statusCmd();  // local only
     if (cmd == "diff") return diffCmd();
+    if (cmd == "grep") return grepCmd(a);  // local only
     if (getToken().empty() && login() != 0) return 1;  // first run: log in, then carry on
 
     if (cmd == "whoami") { auto u = me(); if (!u) { fatal("not logged in"); return 128; } say(*u); return 0; }

@@ -2,6 +2,7 @@
 #include "cmd/fp.hpp"
 #include "core/files.hpp"
 #include "core/parallel.hpp"
+#include "core/rules.hpp"
 #include "core/ui.hpp"
 #include "core/util.hpp"
 #include "net/castle.hpp"
@@ -31,18 +32,33 @@ static double same(const Bag& a, const Bag& b) {
 enum Cat { LOGIC, ART, POS, COLOR, VAR, TITLE, ID, CATS };
 static const char* NAMES[CATS] = {"logic", "art", "pos", "color", "var", "title", "id"};
 
-struct Blueprint { std::string title; Bag part[CATS]; };
+struct Blueprint {
+    std::string title;
+    Bag part[CATS];
+    std::vector<json> rules;        // kept for -why
+    std::vector<std::string> code;  // web decks: the code, piece by piece
+    std::vector<std::string> settings;  // behaviors other than rules, one "Behavior.name = value" each
+};
 
 struct Deck {
     std::string title;
     std::map<std::string, Blueprint> bps;  // by entry id
     Bag all[CATS];
     std::map<std::string, std::string> vars;  // name -> starting value and lifetime
+    std::map<std::string, std::string> varNames;  // id -> name
 };
 
 static std::string value(const json& v) {
     if (v.is_number()) { char b[32]; snprintf(b, sizeof b, "%.3f", v.get<double>()); return b; }
     return v.dump();
+}
+
+static void settingsOf(const json& v, const std::string& path, std::vector<std::string>& out) {
+    if (v.is_object() && !v.empty()) {
+        for (auto it = v.begin(); it != v.end(); ++it)
+            if (it.key() != "undoRedoCount" && !(it.key() == "disabled" && it.value() == false))
+                settingsOf(it.value(), path + "." + it.key(), out);
+    } else out.push_back(path + " = " + (v.is_number() ? value(v) : v.dump()));
 }
 
 static bool looksLikeId(const std::string& s) {
@@ -151,7 +167,10 @@ static void build(Source& src, Deck& out) {
             for (char ch : code + "\n") {
                 if (ch != '\n' && ch != ';' && ch != '{' && ch != '}' && ch != ',') piece += ch;
                 else {
-                    if (!blank(piece)) put(web.part[LOGIC], trimStr(piece));
+                    if (!blank(piece)) {
+                        put(web.part[LOGIC], trimStr(piece));
+                        web.code.push_back(trimStr(piece));
+                    }
                     piece.clear();
                 }
             }
@@ -167,10 +186,15 @@ static void build(Source& src, Deck& out) {
             std::string asset = str(member(it.value(), "library"), "blueprintAssetId");
             if (!asset.empty()) put(bp.part[ID], asset);
             const json& comps = member(member(it.value(), "actorBlueprint"), "components");
+            const json& rules = member(member(comps, "Rules"), "rules");
+            if (rules.is_array()) bp.rules.assign(rules.begin(), rules.end());
             for (auto c = comps.begin(); c != comps.end(); ++c) {
                 if (c.key() == "Drawing2" || c.key() == "Text") walk(c.value(), c.key(), bp.part[ART], &bp.part[COLOR], ids);
                 else if (c.key() == "LocalVariables") walk(c.value(), c.key(), bp.part[VAR], nullptr, ids);
-                else if (c.key() != "Body") walk(c.value(), c.key(), bp.part[LOGIC], nullptr, ids);
+                else if (c.key() != "Body") {
+                    walk(c.value(), c.key(), bp.part[LOGIC], nullptr, ids);
+                    if (c.key() != "Rules") settingsOf(c.value(), c.key(), bp.settings);
+                }
             }
         }
         const json& actors = member(snap, "actors");
@@ -196,6 +220,7 @@ static void build(Source& src, Deck& out) {
         for (auto& v : vars) {
             std::string name = str(v, "name"), val = value(member(v, "initialValue")) + " " + str(v, "lifetime");
             out.vars[name] = val;
+            out.varNames[str(v, "id")] = name;
             put(out.all[VAR], name);  // a renamed variable and a changed value each cost part of the score
             put(out.all[VAR], name + "=" + val);
         }
@@ -277,13 +302,76 @@ static std::string label(const Match& m) {
     return n;
 }
 
+// every rule (or piece of code) of a blueprint as one block of text
+static std::vector<std::string> blocks(const Blueprint* bp, const Deck& d) {
+    std::vector<std::string> out;
+    if (!bp) return out;
+    for (auto& r : bp->rules) {
+        std::string block;
+        for (auto& l : ruleLines(r, d.varNames)) block += "    " + l + "\n";
+        out.push_back(block);
+    }
+    for (auto& c : bp->code) out.push_back("    " + (c.size() > 120 ? c.substr(0, 120) + ".." : c) + "\n");
+    return out;
+}
+
+// which rules are the same, and which are only on one side
+static void why(const Match& m, const Deck& x, const Deck& y) {
+    std::vector<std::string> a = blocks(m.a, x), b = blocks(m.b, y), both, onlyA;
+    for (auto& r : a) {
+        auto it = std::find(b.begin(), b.end(), r);
+        if (it == b.end()) onlyA.push_back(r);
+        else { both.push_back(r); b.erase(it); }
+    }
+    bool web = m.a ? !m.a->code.empty() : !m.b->code.empty();
+    std::string unit = web ? "piece" : "rule";
+    say("\n" + label(m) + "   logic " + pct(m.score[LOGIC]));
+    auto show = [&](const std::string& head, const std::vector<std::string>& v, const char* color, bool brief) {
+        if (v.empty()) return;
+        say("  " + head + " (" + plural(v.size(), unit) + "):");
+        if (web && brief) return;
+        size_t max = web ? 40 : v.size();
+        for (size_t i = 0; i < v.size() && i < max; i++) {
+            std::string t = brief ? v[i].substr(0, v[i].find('\n', v[i].find('\n') + 1) + 1) : v[i];  // trigger + first action
+            std::cout << paint(color, t);
+        }
+        if (v.size() > max) say("    ... and " + std::to_string(v.size() - max) + " more");
+    };
+    show("same in both", both, "0", true);
+    show("only in the original", onlyA, "31", false);
+    show("only in the compared deck", b, "32", false);
+    if (both.empty() && onlyA.empty() && b.empty()) say("  no rules on either side");
+
+    std::vector<std::string> sa = m.a ? m.a->settings : std::vector<std::string>(), sb = m.b ? m.b->settings : std::vector<std::string>(), gone;
+    for (auto& s : sa) {
+        auto it = std::find(sb.begin(), sb.end(), s);
+        if (it == sb.end()) gone.push_back(s);
+        else sb.erase(it);
+    }
+    auto list = [](const std::string& head, const std::vector<std::string>& v, const char* color) {
+        if (v.empty()) return;
+        say("  " + head + ":");
+        for (size_t i = 0; i < v.size() && i < 20; i++) std::cout << paint(color, "    " + v[i].substr(0, 100)) << "\n";
+        if (v.size() > 20) say("    ... and " + std::to_string(v.size() - 20) + " more");
+    };
+    list("behavior settings only in the original", gone, "31");
+    list("behavior settings only in the compared deck", sb, "32");
+}
+
 int fpCmd(const std::vector<std::string>& args) {
-    const char* help = "hal fp -c <original> <deck> [-bp] [-logic] [-art] [-pos] [-color] [-var] [-title] [-id]";
+    const char* help = "hal fp -c <original> <deck> [-bp] [-logic] [-art] [-pos] [-color] [-var] [-title] [-id] [-why <blueprint>]";
     std::vector<std::string> refs;
     std::vector<int> show;
     bool bps = false;
-    for (auto& a : args) {
+    std::string asked;
+    for (size_t i = 0; i < args.size(); i++) {
+        const std::string& a = args[i];
         if (a == "-c" || a == "--compare") continue;
+        if (a == "-why") {
+            if (i + 1 >= args.size()) { usage(help); return 129; }
+            asked = lowerStr(args[++i]);
+            continue;
+        }
         if (a == "-bp") { bps = true; continue; }
         if (!a.empty() && a[0] == '-') {
             int k = 0;
@@ -331,6 +419,18 @@ int fpCmd(const std::vector<std::string>& args) {
         ranked([](const Match& r) { return r.overall; }, [](const Match& r) {
             return pct(r.overall) + "  rules " + pct(r.score[LOGIC]) + "  art " + pct(r.score[ART]) + "  " + label(r);
         });
+    }
+    if (!asked.empty()) {
+        std::vector<const Match*> exact, partial;
+        for (auto& r : m) {
+            std::string one = r.a ? lowerStr(r.a->title) : "", two = r.b ? lowerStr(r.b->title) : "";
+            if (one == asked || two == asked) exact.push_back(&r);
+            else if (one.find(asked) != std::string::npos || two.find(asked) != std::string::npos) partial.push_back(&r);
+        }
+        if (exact.empty()) exact = partial;
+        if (exact.empty()) { error("no blueprint called '" + asked + "' (try -bp to see the names)"); return 1; }
+        for (size_t i = 0; i < exact.size() && i < 5; i++) why(*exact[i], x, y);
+        if (exact.size() > 5) say("\n... " + std::to_string(exact.size() - 5) + " more match, use a fuller name");
     }
     for (int k : show) {
         say(std::string("\n") + NAMES[k] + ":");

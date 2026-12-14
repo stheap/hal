@@ -45,6 +45,8 @@ add_executable(hal
   src/cmd/shell.cpp
   src/cmd/inspect.cpp
   src/cmd/fp.cpp
+  src/cmd/grep.cpp
+  src/core/rules.cpp
   src/editor/server.cpp
   src/main.cpp
   ${GEN_DIR}/editor_page.hpp)
