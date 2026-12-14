@@ -1,3 +1,7 @@
+/**
+ * @file repo/workspace.cpp
+ * @brief Finding decks and cards on disk.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"
@@ -32,6 +36,18 @@ std::vector<fs::path> localDecks() {
         }
     }
     std::sort(out.begin(), out.end());
+    return out;
+}
+
+// localDecks() plus ~/.hal-workspace, which it can miss when no deck has been opened yet
+std::vector<fs::path> allLocalDecks() {
+    std::vector<fs::path> out = localDecks();
+    if (const char* home = getenv("HOME")) {
+        std::error_code ec;
+        for (auto& e : fs::directory_iterator(fs::path(home) / WS_DIR, ec))
+            if (fs::exists(e.path() / "deck.json", ec) && std::find(out.begin(), out.end(), e.path()) == out.end())
+                out.push_back(e.path());
+    }
     return out;
 }
 

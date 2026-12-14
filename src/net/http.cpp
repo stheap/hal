@@ -1,3 +1,7 @@
+/**
+ * @file net/http.cpp
+ * @brief Plain HTTP: downloads, S3 uploads and redirects.
+ */
 #include "common.hpp"
 #include "net/http.hpp"
 

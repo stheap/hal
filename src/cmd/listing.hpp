@@ -1,3 +1,7 @@
+/**
+ * @file cmd/listing.hpp
+ * @brief Options and paging shared by `list` and `find`.
+ */
 #pragma once
 #include "common.hpp"
 

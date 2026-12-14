@@ -1,3 +1,7 @@
+/**
+ * @file cmd/card.cpp
+ * @brief Card commands.
+ */
 #include "common.hpp"
 #include "net/api.hpp"
 #include "cmd/card.hpp"

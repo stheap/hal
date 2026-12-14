@@ -1,3 +1,7 @@
+/**
+ * @file cmd/grep.cpp
+ * @brief `hal grep`: search local decks.
+ */
 #include "common.hpp"
 #include "cmd/grep.hpp"
 #include "core/files.hpp"
@@ -122,13 +126,7 @@ int grepCmd(const std::vector<std::string>& args) {
         if (dir.empty()) { fatal("not a hal deck (or any of the parent directories): .hal"); hint("'hal grep -a <text>' searches every local deck"); return 128; }
         dirs.push_back(dir);
     } else {
-        dirs = localDecks();
-        if (const char* home = getenv("HOME")) {
-            std::error_code ec;
-            for (auto& e : fs::directory_iterator(fs::path(home) / WS_DIR, ec))
-                if (fs::exists(e.path() / "deck.json", ec) && std::find(dirs.begin(), dirs.end(), e.path()) == dirs.end())
-                    dirs.push_back(e.path());
-        }
+        dirs = allLocalDecks();
     }
     size_t found = 0;
     for (auto& d : dirs) {

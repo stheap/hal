@@ -1,3 +1,7 @@
+/**
+ * @file main.cpp
+ * @brief Entry point: help text and command dispatch.
+ */
 #include "common.hpp"
 #include "cmd/card.hpp"
 #include "cmd/cd.hpp"

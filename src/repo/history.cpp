@@ -1,3 +1,7 @@
+/**
+ * @file repo/history.cpp
+ * @brief Local commits and what they change.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 #include "core/files.hpp"

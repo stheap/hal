@@ -1,3 +1,7 @@
+/**
+ * @file core/parallel.cpp
+ * @brief A small parallel for-loop.
+ */
 #include "common.hpp"
 #include "core/parallel.hpp"
 

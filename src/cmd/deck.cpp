@@ -1,3 +1,7 @@
+/**
+ * @file cmd/deck.cpp
+ * @brief Deck commands: list, find, new, config, delete.
+ */
 #include "common.hpp"
 #include "cmd/deck.hpp"
 #include "core/files.hpp"
@@ -61,8 +65,7 @@ json fetchDecks(int limit) {
     return out;
 }
 
-static void printDeck(int n, const json& d) {
-    (void)n;
+static void printDeck(const json& d) {
     std::string id = str(d, "deckId"), title = str(d, "title"), cap = flat(str(d, "caption")), nick = getNick('d', id);
     size_t cards = d.contains("cards") && d["cards"].is_array() ? d["cards"].size() : 0;
     std::string vis = lowerStr(str(d, "visibility"));
@@ -75,8 +78,7 @@ static void printDeck(int n, const json& d) {
 }
 
 static void printDecks(const std::vector<json>& decks) {
-    int n = 0;
-    for (auto& d : decks) printDeck(++n, d);
+    for (auto& d : decks) printDeck(d);
 }
 
 static void sortDecks(std::vector<json>& v, ListOpts::Sort sort) {

@@ -1,3 +1,7 @@
+/**
+ * @file core/util.cpp
+ * @brief String helpers.
+ */
 #include "common.hpp"
 #include "core/util.hpp"
 

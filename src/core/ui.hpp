@@ -42,16 +42,27 @@ struct Progress {
     ~Progress() { if (open) std::cerr << "\n"; }  // interrupted: keep the last count on screen
 };
 
+/// Wraps `s` in an ANSI color when `fd` is a terminal and NO_COLOR is unset.
 std::string paint(const std::string& code, const std::string& s, int fd = 1);
+/// A result line on stdout.
 void say(const std::string& m);
+/// "error:" on stderr.
 void error(const std::string& m);
+/// "fatal:" on stderr.
 void fatal(const std::string& m);
+/// "warning:" on stderr.
 void warning(const std::string& m);
+/// "hint:" on stderr.
 void hint(const std::string& m);
+/// How to call a command, on stderr.
 void usage(const std::string& m);
+/// A side note on stderr, out of the way of results.
 void info(const std::string& m);
+/// "On deck <title>".
 void onDeckLine(const std::string& title, const std::string& id);
+/// Asks y/n with a single key press.
 bool confirm(const std::string& question);
+/// One line from stdin; false at end of input.
 bool readTextLine(std::string& out);
 
 }  // namespace hal

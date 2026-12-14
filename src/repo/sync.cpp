@@ -1,3 +1,7 @@
+/**
+ * @file repo/sync.cpp
+ * @brief Brings a clone up to date without losing local edits.
+ */
 #include "common.hpp"
 #include "repo/history.hpp"
 #include "core/files.hpp"

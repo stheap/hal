@@ -1,3 +1,7 @@
+/**
+ * @file net/castle.cpp
+ * @brief Castle operations: decks, cards, variables and scene uploads.
+ */
 #include "common.hpp"
 #include "core/util.hpp"
 #include "net/api.hpp"

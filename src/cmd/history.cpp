@@ -1,3 +1,7 @@
+/**
+ * @file cmd/history.cpp
+ * @brief `hal commit`, `log` and `revert`.
+ */
 #include "common.hpp"
 #include "cmd/history.hpp"
 #include "core/files.hpp"

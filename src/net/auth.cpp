@@ -1,3 +1,7 @@
+/**
+ * @file net/auth.cpp
+ * @brief Login.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 #include "net/api.hpp"

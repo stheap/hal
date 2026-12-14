@@ -1,3 +1,7 @@
+/**
+ * @file core/config.cpp
+ * @brief Settings and login token in ~/.hal/config.json.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 

@@ -1,3 +1,7 @@
+/**
+ * @file core/files.cpp
+ * @brief File reading and writing, hashing and safe names.
+ */
 #include "common.hpp"
 #include "core/files.hpp"
 

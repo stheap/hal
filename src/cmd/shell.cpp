@@ -1,3 +1,9 @@
+/**
+ * @file cmd/shell.cpp
+ * @brief `hal sh`: the developer shell.
+ *
+ * dbg push zips a local deck, dbg pull restores it, dbg invokeq runs a query.
+ */
 #include "common.hpp"
 #include "cmd/shell.hpp"
 #include "cmd/dev.hpp"
@@ -20,19 +26,14 @@ static std::string unquote(std::string s) {
     return s;
 }
 
+// the local deck with this deck id (or folder name), else empty
 static fs::path findDeckDir(const std::string& id) {
-    fs::path dir = localDeckDirFor(id);
-    if (!dir.empty()) return dir;
-    for (auto& p : localDecks())
+    for (auto& p : allLocalDecks()) {
         if (p.filename().string() == id) return p;
-    if (const char* home = getenv("HOME")) {
-        std::error_code ec;
-        for (auto& e : fs::directory_iterator(fs::path(home) / WS_DIR, ec)) {
-            fs::path p = e.path();
-            if (!fs::exists(p / "deck.json", ec)) continue;
+        try {
             json dj = readJsonFile(p / "deck.json");
-            if (p.filename().string() == id || (dj.is_object() && str(dj, "deckId") == id)) return p;
-        }
+            if (dj.is_object() && str(dj, "deckId") == id) return p;
+        } catch (...) {}
     }
     return fs::path();
 }

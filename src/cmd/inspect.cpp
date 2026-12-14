@@ -1,3 +1,9 @@
+/**
+ * @file cmd/inspect.cpp
+ * @brief `hal status` and `hal diff`.
+ *
+ * Changes no deck files; may cache old scenes under .hal/objects.
+ */
 #include "common.hpp"
 #include "cmd/inspect.hpp"
 #include "core/files.hpp"

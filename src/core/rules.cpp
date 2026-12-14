@@ -1,3 +1,9 @@
+/**
+ * @file core/rules.cpp
+ * @brief Turns blueprint rules into readable lines.
+ *
+ * Used by `hal grep` and `hal fp -why`.
+ */
 #include "common.hpp"
 #include "core/rules.hpp"
 

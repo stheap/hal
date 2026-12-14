@@ -1,3 +1,7 @@
+/**
+ * @file net/api.cpp
+ * @brief GraphQL requests to Castle.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 #include "net/api.hpp"

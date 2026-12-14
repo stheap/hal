@@ -1,3 +1,7 @@
+/**
+ * @file repo/nicks.cpp
+ * @brief Local nicknames for decks and cards.
+ */
 #include "common.hpp"
 #include "core/config.hpp"
 #include "core/util.hpp"

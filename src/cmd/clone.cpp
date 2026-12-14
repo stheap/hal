@@ -1,3 +1,7 @@
+/**
+ * @file cmd/clone.cpp
+ * @brief `hal ok` and `hal clone`.
+ */
 #include "common.hpp"
 #include "cmd/clone.hpp"
 #include "core/config.hpp"

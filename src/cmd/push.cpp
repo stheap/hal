@@ -1,3 +1,7 @@
+/**
+ * @file cmd/push.cpp
+ * @brief `hal push`: publish commits, refusing to overwrite newer work.
+ */
 #include "common.hpp"
 #include "cmd/push.hpp"
 #include "core/config.hpp"

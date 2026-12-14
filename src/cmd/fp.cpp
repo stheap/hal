@@ -1,3 +1,11 @@
+/**
+ * @file cmd/fp.cpp
+ * @brief `hal fp`: deck fingerprints.
+ *
+ * Each deck is cut into "name=value" facts and hashed. Similarity is
+ * 2 * shared / (facts in A + facts in B), so it measures how alike the data is,
+ * not how the games play.
+ */
 #include "common.hpp"
 #include "cmd/fp.hpp"
 #include "core/files.hpp"

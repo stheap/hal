@@ -1,3 +1,9 @@
+/**
+ * @file common.hpp
+ * @brief Includes and namespace aliases shared by the whole project.
+ *
+ * Precompiled, so changing it rebuilds everything.
+ */
 #pragma once
 #include <algorithm>
 #include <atomic>

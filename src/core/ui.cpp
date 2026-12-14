@@ -1,3 +1,9 @@
+/**
+ * @file core/ui.cpp
+ * @brief Git-style output.
+ *
+ * Results go to stdout; progress, errors and hints go to stderr.
+ */
 #include "common.hpp"
 #include "core/ui.hpp"
 #include "core/util.hpp"

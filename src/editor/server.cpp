@@ -1,3 +1,7 @@
+/**
+ * @file editor/server.cpp
+ * @brief `hal deploy`: the local card editor.
+ */
 #include "common.hpp"
 #include "cmd/push.hpp"
 #include "core/config.hpp"

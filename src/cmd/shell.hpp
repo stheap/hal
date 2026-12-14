@@ -3,6 +3,7 @@
 
 namespace hal {
 
+/// hal sh: the #halshd> prompt.
 int shellCmd();
 
 }  // namespace hal

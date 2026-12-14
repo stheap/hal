@@ -1,3 +1,7 @@
+/**
+ * @file cmd/cd.cpp
+ * @brief `hal cd`: find a deck, sync it, go there.
+ */
 #include "common.hpp"
 #include "cmd/card.hpp"
 #include "cmd/cd.hpp"
