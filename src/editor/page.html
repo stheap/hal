@@ -1,0 +1,172 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>hal editor</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;overflow:hidden}
+body{display:flex;flex-direction:column;background:#fff;color:#000;font:16px Roboto,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}button:disabled{opacity:.3}
+svg.i{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;height:60px;padding:0 12px;border-bottom:1px solid #ccc;flex:none}
+#card{border:0;background:none;max-width:30vw;font-weight:700}
+#save{border:2px solid #000;border-radius:6px;padding:7px 20px}
+#strip{display:flex;gap:14px;align-items:center;height:66px;padding:0 10px;overflow-x:auto;flex:none}
+#strip button{flex:none;width:54px;height:54px;border:2px solid transparent;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:10px}
+#strip img{max-width:100%;max-height:100%}#strip .on{border-color:#000}#strip #plus{border:1px solid #000;border-radius:50%}
+#stage{flex:1;min-height:0;position:relative;background:#3c4247}canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.tool{position:absolute;display:flex;flex-direction:column;background:#fff;border:2px solid #000;border-radius:10px;overflow:hidden;left:10px}
+.tool button{width:44px;height:44px;display:flex;align-items:center;justify-content:center}.tool .on{background:#000;color:#fff}
+#actor{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:12px;background:#fff;border:2px solid #000;border-radius:12px;padding:10px}
+.th{width:44px;height:44px;object-fit:contain;background:#eee;flex:none}
+.grow{flex:1;min-width:0}.out{border:1.5px solid #000;border-radius:6px;padding:8px 12px}
+#sheet{position:fixed;left:0;right:0;bottom:0;height:56%;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -2px 14px #0004;display:flex;flex-direction:column;z-index:3}
+[hidden]{display:none!important}
+.sh{display:flex;align-items:center;gap:18px;padding:14px 18px;flex:none}.sh b{flex:1;text-align:center}
+.sh input{border:0;font-weight:700;width:100%;min-width:0}
+.tabs{display:flex;gap:28px;padding:0 24px;border-bottom:1px solid #ccc;flex:none}
+.tabs button{padding:8px 0;color:#888;text-transform:uppercase;border-bottom:4px solid transparent}.tabs .on{color:#000;font-weight:700;border-color:#000}
+.body{overflow:auto;flex:1}.sec{padding:16px 24px;border-bottom:1px solid #ccc}
+.row{display:flex;align-items:center;gap:10px;margin:8px 0}.row>label,.row>.grow{flex:1}
+.row input,.sec select{border:1.5px solid #000;border-radius:6px;padding:8px;width:110px;min-width:0;background:#fff}
+.sq{width:36px;height:36px;border:1.5px solid #000;border-radius:6px;flex:none;font-size:22px}.round{border-radius:50%}
+.seg{display:flex;border:1.5px solid #000;border-radius:8px;overflow:hidden}.seg button{flex:1;padding:12px 16px}.seg .on{background:#000;color:#fff}
+.box{border:1.5px solid #000;border-radius:8px;padding:12px 16px;margin:10px 0}.mut{color:#888;font-size:14px}
+.art{display:flex;gap:12px;overflow-x:auto}.art div{flex:none;width:84px;height:84px;border:1.5px solid #000;border-radius:8px;position:relative;overflow:hidden}.art canvas{position:static}.art span{position:absolute;left:0;top:0;background:#fff;padding:2px 8px}
+.lib{display:flex;gap:20px;align-items:center;padding:16px 24px;width:100%;text-align:left}.lib svg{width:56px;height:56px;flex:none}
+textarea{width:100%;height:200px;font:12px monospace;white-space:pre;-webkit-user-select:text;user-select:text}
+#msg{position:fixed;left:12px;right:12px;top:66px;background:#000;color:#fff;border-radius:8px;padding:10px;text-align:center;z-index:5}
+</style></head><body>
+<header><select id="card" aria-label="Card"></select><button id="undo"></button><button id="redo"></button><button id="gear"></button><button id="save" disabled>Save</button></header>
+<div id="strip"></div>
+<div id="stage"><canvas id="cv"></canvas>
+<div class="tool" id="t1" style="top:10px" hidden><button id="mv"></button><button id="tf"></button></div>
+<div class="tool" id="t2" style="top:10px;left:auto;right:10px" hidden><button id="dup"></button><button id="del"></button></div>
+<div class="tool" id="t3" style="top:110px" hidden><button id="front"></button><button id="back"></button></div>
+<div id="actor" hidden></div></div>
+<div id="sheet" hidden></div><div id="msg" hidden></div>
+<script>
+const $=s=>document.querySelector(s),R=(n,d=4)=>+(+n).toFixed(d),U=()=>crypto.randomUUID(),pv=x=>x!==''&&!isNaN(+x)?+x:x;
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const P={undo:'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',redo:'M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6',gear:'M4 7h10M18 7h2M4 17h2M10 17h10M14 4v6M6 14v6',arrow:'M5 3l14 8-6 2-2 6z',tf:'M7 3v14h14M3 7h14v14',copy:'M8 8h12v12H8zM16 8V4H4v12h4',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',x:'M5 5l14 14M19 5L5 19',plus:'M12 4v16M4 12h16',up:'M12 20V5M6 11l6-6 6 6',down:'M12 4v15M6 13l6 6 6-6',hatch:'M3 9l6-6M3 17L17 3M7 21L21 7M15 21l6-6',text:'M5 6h14M12 6v13'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24"><path d="${P[n]}"/></svg>`;
+for(const[k,v]of Object.entries({undo:'undo',redo:'redo',gear:'gear',mv:'arrow',tf:'tf',dup:'copy',del:'trash',front:'up',back:'down'}))$('#'+k).innerHTML=ic(v);
+const DEF={Solid:{disabled:false},Falling:{gravity:9,disabled:false},Friction:{friction:.2,disabled:false},Slowdown:{motionSlowdown:5,rotationSlowdown:.5,disabled:false},SpeedLimit:{maximumSpeed:10,disabled:false},Sliding:{direction:'both',isRotationAllowed:true,disabled:false},Drag:{disabled:false},AnalogStick:{speed:6,turnFriction:3,axes:'x and y',disabled:false}};
+const MOVE={Moving:{vx:0,vy:0,angularVelocity:0,density:1,disabled:false},RotatingMotion:{vx:0,vy:0,rotationsPerSecond:0,disabled:false}};
+let S,G=[],noVars=false,rev='',vrev='',cardId='',base='',saving=false,sel=-1,cur=null,mode='move',sheet='',tab='general',cam={x:0,y:0,z:1},W=1,H=1,hist=[],hi=0,taDirty=false;
+const imgs=new Map(),L=()=>S.snapshot.library,A=()=>S.snapshot.actors,SP=()=>S.snapshot.sceneProperties;
+const isBp=e=>!!e?.actorBlueprint?.components&&(!e.entryType||e.entryType=='actorBlueprint'),bps=()=>Object.entries(L()).filter(([,e])=>isBp(e));
+const C=a=>L()[a.parentEntryId]?.actorBlueprint?.components,own=a=>(((a.bp||={}).components||={}).Body||={});
+const bodyOf=a=>({x:0,y:0,angle:0,widthScale:1,heightScale:1,...C(a)?.Body,...a.bp?.components?.Body});
+const bounds=c=>c.Body.editorBounds||{minX:-(c.Body.width||1)/2,maxX:(c.Body.width||1)/2,minY:-(c.Body.height||1)/2,maxY:(c.Body.height||1)/2};
+const state=()=>JSON.stringify([S,G]),dirty=()=>!!cardId&&(taDirty||state()!==base);
+function say(t){clearTimeout(say.t);$('#msg').hidden=!t;$('#msg').textContent=t;if(t)say.t=setTimeout(()=>$('#msg').hidden=true,6000)}
+function commit(){const s=state();if(s!==hist[hi]){hist.splice(hi+1);hist.push(s);if(hist.length>40)hist.shift();hi=hist.length-1}bar()}
+function step(d){if(!hist[hi+d])return;hi+=d;[S,G]=JSON.parse(hist[hi]);sel=-1;if(!isBp(L()[cur]))cur=null;all()}
+function bar(){$('#undo').disabled=hi<1;$('#redo').disabled=hi>=hist.length-1;$('#save').disabled=saving||!dirty()}
+// ---- drawing ----
+const cv=$('#cv'),g=cv.getContext('2d'),ppu=()=>W/10.6*cam.z,toW=(x,y)=>({x:(x-W/2)/ppu()+cam.x,y:(y-H/2)/ppu()+cam.y});
+const rgb=c=>`rgb(${c.r*255|0},${c.g*255|0},${c.b*255|0})`;
+function img(b){let i=imgs.get(b);if(!i){i=new Image();i.onload=()=>{render();if(sheet=='bp'&&tab=='general')art()};i.src='data:image/png;base64,'+b;imgs.set(b,i)}return i.complete&&i.naturalWidth?i:null}
+function frame(x,D,f){for(const l of D.drawData.layers){if(l.isVisible===false)continue;const fr=l.frames?.[Math.min(f,l.frames.length-1)];if(!fr)continue;
+if(fr.fillPng&&fr.fillImageBounds){const i=img(fr.fillPng),r=fr.fillImageBounds,k=25.6;if(i)x.drawImage(i,r.minX/k,r.minY/k,(r.maxX-r.minX)/k,(r.maxY-r.minY)/k)}
+x.lineWidth=.14;x.lineCap='round';for(const p of Array.isArray(fr.pathDataList)?fr.pathDataList:[]){if(!p.c||!p.p)continue;x.strokeStyle=`rgba(${p.c[0]*255|0},${p.c[1]*255|0},${p.c[2]*255|0},${p.c[3]})`;x.beginPath();x.moveTo(p.p[0],p.p[1]);p.bp?x.quadraticCurveTo(p.bp.x,p.bp.y,p.p[2],p.p[3]):x.lineTo(p.p[2],p.p[3]);x.stroke()}}}
+function place2(a){const B=bodyOf(a);g.translate(B.x,B.y);g.rotate(B.angle*Math.PI/180);g.scale(B.widthScale,B.heightScale)}
+function render(){if(!S)return;const d=devicePixelRatio||1,p=ppu();g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,W,H);g.setTransform(d*p,0,0,d*p,d*(W/2-cam.x*p),d*(H/2-cam.y*p));
+g.save();g.beginPath();g.roundRect(-5,-7,10,14,.3);g.fillStyle=rgb(SP().backgroundColor);g.fill();g.restore();
+if(sel>=0){g.fillStyle='#8886';for(let x=-4;x<5;x++)for(let y=-6;y<7;y++)g.fillRect(x-.03,y-.03,.06,.06)}
+for(const a of A()){const c=C(a);if(!c?.Body)continue;const D=c.Drawing2;g.save();g.globalAlpha=bodyOf(a).visible===false?.25:(D?.opacity??1);place2(a);
+if(D?.drawData?.layers)frame(g,D,(a.bp?.components?.Drawing2?.initialFrame??D.initialFrame??1)-1);else{const e=bounds(c);g.beginPath();g.rect(e.minX,e.minY,e.maxX-e.minX,e.maxY-e.minY);g.clip();g.strokeStyle='#999';g.lineWidth=(e.maxX-e.minX)/20;for(let i=-10;i<10;i++){g.beginPath();g.moveTo(e.minX+i*(e.maxX-e.minX)/6,e.maxY);g.lineTo(e.minX+(i+6)*(e.maxX-e.minX)/6,e.minY);g.stroke()}}g.restore()}
+g.strokeStyle='#fff8';g.lineWidth=1.5/p;g.beginPath();g.roundRect(-4.9,-6.9,9.8,13.8,.25);g.stroke();
+const a=A()[sel];if(a&&C(a)?.Body){const B=bodyOf(a),e=bounds(C(a));g.save();g.translate(B.x,B.y);g.rotate(B.angle*Math.PI/180);const x=e.minX*B.widthScale,y=e.minY*B.heightScale,w=(e.maxX-e.minX)*B.widthScale,h=(e.maxY-e.minY)*B.heightScale;g.strokeStyle='#000';g.lineWidth=3/p;g.strokeRect(x,y,w,h);g.strokeStyle='#fff';g.lineWidth=1/p;g.strokeRect(x,y,w,h);
+if(mode=='tf'){g.fillStyle='#fff';g.strokeStyle='#000';g.lineWidth=2/p;g.beginPath();g.arc(x+w,y+h,11/p,0,7);g.fill();g.stroke()}g.restore()}}
+function size(){const r=$('#stage').getBoundingClientRect(),d=devicePixelRatio||1;W=r.width||1;H=r.height||1;cv.width=W*d;cv.height=H*d;render()}
+function fit(){cam={x:0,y:0,z:Math.min(1,H/14.4/(W/10.6))};render()}
+function hit(w){for(let i=A().length-1;i>=0;i--){const c=C(A()[i]);if(!c?.Body)continue;const B=bodyOf(A()[i]),e=bounds(c),r=-B.angle*Math.PI/180,dx=w.x-B.x,dy=w.y-B.y,x=(dx*Math.cos(r)-dy*Math.sin(r))/B.widthScale,y=(dx*Math.sin(r)+dy*Math.cos(r))/B.heightScale;if(x>=e.minX&&x<=e.maxX&&y>=e.minY&&y<=e.maxY)return i}return-1}
+const pts=new Map();let drag=null,pd=0;const two=()=>{const[a,b]=[...pts.values()];return Math.hypot(a[0]-b[0],a[1]-b[1])||1};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.offsetX,e.offsetY]);if(pts.size==2){drag=null;pd=two();return}
+const w=toW(e.offsetX,e.offsetY),a=A()[sel];if(mode=='tf'&&a&&C(a)?.Body){const B=bodyOf(a),b=bounds(C(a)),r=B.angle*Math.PI/180,x=b.maxX*B.widthScale,y=b.maxY*B.heightScale,hx=B.x+x*Math.cos(r)-y*Math.sin(r),hy=B.y+x*Math.sin(r)+y*Math.cos(r);
+if(Math.hypot(w.x-hx,w.y-hy)*ppu()<28){drag={tf:1,a,B,d:Math.hypot(w.x-B.x,w.y-B.y),an:Math.atan2(w.y-B.y,w.x-B.x)};return}}
+sel=hit(w);if(sel>=0){const B=bodyOf(A()[sel]);cur=A()[sel].parentEntryId;drag={a:A()[sel],dx:B.x-w.x,dy:B.y-w.y,sx:e.offsetX,sy:e.offsetY}}else drag={pan:1,sx:e.offsetX,sy:e.offsetY,cx:cam.x,cy:cam.y};chrome();render()};
+cv.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,[e.offsetX,e.offsetY]);if(pts.size==2){const d=two();cam.z=Math.min(10,Math.max(.1,cam.z*d/pd));pd=d}else if(!drag)return;else if(drag.pan){cam.x=drag.cx-(e.offsetX-drag.sx)/ppu();cam.y=drag.cy-(e.offsetY-drag.sy)/ppu()}
+else if(drag.tf){const w=toW(e.offsetX,e.offsetY),B=drag.B,k=Math.hypot(w.x-B.x,w.y-B.y)/(drag.d||1),b=own(drag.a);b.widthScale=R(Math.max(.001,B.widthScale*k),5);b.heightScale=R(Math.max(.001,B.heightScale*k),5);let an=B.angle+(Math.atan2(w.y-B.y,w.x-B.x)-drag.an)*180/Math.PI;if(cv.dataset.snap)an=Math.round(an/15)*15;b.angle=R(an,3)}
+else{if(!drag.moved&&Math.hypot(e.offsetX-drag.sx,e.offsetY-drag.sy)<6)return;drag.moved=1;const w=toW(e.offsetX,e.offsetY),q=cv.dataset.snap?v=>Math.round(v*4)/4:v=>R(v,5),b=own(drag.a);b.x=q(w.x+drag.dx);b.y=q(w.y+drag.dy)}render()};
+cv.onpointerup=cv.onpointercancel=e=>{pts.delete(e.pointerId);if(!pts.size){drag=null;commit()}};
+cv.onwheel=e=>{e.preventDefault();cam.z=Math.min(10,Math.max(.1,cam.z*(e.deltaY<0?1.1:.9)));render()};
+// ---- chrome ----
+const thumb=e=>e.base64Png?`<img class="th" src="data:image/png;base64,${esc(e.base64Png)}">`:'<span class="th"></span>';
+function chrome(){const a=A()[sel];$('#strip').innerHTML=`<button id="plus">${ic('plus')}</button>`+bps().map(([i,e])=>`<button data-bp="${esc(i)}" class="${i==cur?'on':''}">${e.base64Png?thumb(e):esc(e.title)}</button>`).join('');
+for(const i of['t1','t2','t3','actor'])$('#'+i).hidden=!a;$('#mv').classList.toggle('on',mode=='move');$('#tf').classList.toggle('on',mode=='tf');
+if(a){const e=L()[a.parentEntryId];$('#actor').innerHTML=e?`${thumb(e)}<b class="grow">${esc(e.title)}</b><button class="out" id="edit">Edit Blueprint</button>`:'<b class="grow">Missing blueprint</b>'}bar()}
+const nextId=()=>String(Math.max(-1,...A().map(a=>+a.actorId||0))+1);
+function add(id){const b=L()[id].actorBlueprint.components;if(!b.Body)return say('This blueprint has no Body.');A().push({actorId:nextId(),parentEntryId:id,bp:{components:{Body:{x:R(cam.x,3),y:R(cam.y,3),angle:0,widthScale:b.Body.widthScale,heightScale:b.Body.heightScale},Drawing2:{initialFrame:b.Drawing2?.initialFrame||1}}}});sel=A().length-1;cur=id}
+function newBp(text){const id=U(),n=bps().length+1,c={Body:{x:0,y:0,angle:0,width:1,height:1,widthScale:1,heightScale:1,visible:true,relativeToCamera:false,layerName:'main',fixtures:[],editorBounds:{minX:-.5,maxX:.5,minY:-.5,maxY:.5},disabled:false}};
+if(text)c.Text={content:'Text',visible:true,order:1,fontName:'DMSans',fontSize:10,fontSizeScale:1,emsPerLine:10,alignment:'center',color:{r:1,g:1,b:1,a:1},disabled:false};
+L()[id]={entryId:id,entryType:'actorBlueprint',title:(text?'Text ':'Empty blueprint ')+n,titleEdited:true,actorBlueprint:{components:c}};add(id)}
+const fields=(c,k)=>Object.entries(c[k]).filter(([n,v])=>n!='disabled'&&['number','string','boolean'].includes(typeof v)).map(([n,v])=>`<div class="row"><label>${esc(n.replace(/([A-Z])/g,' $1').toLowerCase())}</label><input data-c="${esc(k)}" data-f="${esc(n)}" data-ty="${typeof v}" ${typeof v=='boolean'?`type="checkbox" style="width:24px" ${v?'checked':''}`:`value="${esc(v)}"`}></div>`).join('');
+function response(r,d){if(!r||d>8)return'';const p=r.params||{},sc=Object.entries(p).filter(([,v])=>typeof v!='object').map(([k,v])=>k+' '+v).join(', ');let h=`<div style="padding-left:${d*14}px">↳ ${esc(r.name)} <span class="mut">${esc(sc)}</span></div>`;for(const[k,v]of Object.entries(p))if(v&&typeof v=='object'&&v.name)h+=(k=='else'?`<div style="padding-left:${d*14}px">else</div>`:'')+response(v,k=='nextResponse'?d:d+1);return h}
+const seg=(name,opts,val)=>`<div class="seg">`+opts.map(([v,t])=>`<button data-seg="${name}" data-v="${v}" class="${v==val?'on':''}">${t}</button>`).join('')+'</div>';
+const varRows=(list,kind,valKey)=>list.map((v,i)=>`<div class="row"><input class="grow" data-var="${kind}" data-i="${i}" data-f="name" value="${esc(v.name)}"><input data-var="${kind}" data-i="${i}" data-f="${valKey}" value="${esc(v[valKey])}"><button data-vdel="${kind}" data-i="${i}">${ic('x')}</button></div>`).join('');
+function art(){const D=L()[cur]?.actorBlueprint.components.Drawing2;document.querySelectorAll('.art canvas').forEach(c=>{const x=c.getContext('2d'),b=D.drawData.framesBounds?.[+c.dataset.f]||bounds(L()[cur].actorBlueprint.components),s=84/Math.max(b.maxX-b.minX,b.maxY-b.minY,.01);x.setTransform(s,0,0,s,42-(b.minX+b.maxX)/2*s,42-(b.minY+b.maxY)/2*s);x.clearRect(-99,-99,198,198);frame(x,D,+c.dataset.f)})}
+function sheetBp(){const e=L()[cur],c=e.actorBlueprint.components,D=c.Drawing2;let h='';
+if(tab=='general'){const n=D?.drawData?.layers?.[0]?.frames?.length||0;
+if(n)h+=`<div class="sec">Artwork<div class="art" style="margin-top:12px">`+Array.from({length:n},(_,i)=>`<div><canvas width="84" height="84" data-f="${i}"></canvas><span>${i+1}</span></div>`).join('')+`</div><div class="row"><label>Play when created</label>${seg('play',[['still','Still'],['play once','Once'],['loop','Loop']],D.playMode)}</div>${[['framesPerSecond','Frames per second'],['opacity','Opacity']].map(([k,t])=>`<div class="row"><label>${t}</label><input data-c="Drawing2" data-f="${k}" data-ty="number" value="${esc(D[k]??1)}"></div>`).join('')}</div>`;
+if(c.Text)h+=`<div class="sec">Text${fields(c,'Text')}</div>`;
+h+=`<div class="sec">Tags<div class="row"><input class="grow" id="tags" placeholder="Add tag" value="${esc(c.Tags?.tagsString)}"></div></div><div class="sec">Raw components <select id="raw"><option value="">choose…</option>${Object.keys(c).map(k=>`<option>${esc(k)}</option>`).join('')}</select><div id="rawbox"></div></div>`}
+if(tab=='movement'){const m=c.Moving?'Moving':c.RotatingMotion?'RotatingMotion':'';
+h+=`<div class="sec"><select id="addc" style="width:100%"><option value="">+ Add physics or controls</option>${Object.keys(DEF).filter(k=>!c[k]).map(k=>`<option>${k}</option>`).join('')}</select><div class="box">Motion<div style="margin:10px 0">${seg('motion',[['','None'],['RotatingMotion','Fixed'],['Moving','Dynamic']],m)}</div>${m?fields(c,m):''}</div>${Object.keys(DEF).filter(k=>c[k]).map(k=>`<div class="box"><div class="row"><b class="grow">${k}</b><button data-rm="${k}">${ic('x')}</button></div>${fields(c,k)}</div>`).join('')}</div>`}
+if(tab=='logic')h=`<div class="sec"><b>Rules</b>${(c.Rules?.rules||[]).map(r=>`<div class="box">When ${esc(r.trigger?.name)}<div class="mut">${response(r.response,0)}</div></div>`).join('')||'<div class="mut">No rules. Edit them as raw JSON under General.</div>'}</div><div class="sec"><div class="row"><b class="grow">Variables</b><button class="sq" id="addlv">+</button></div>${varRows(c.LocalVariables?.localVariables||[],'local','value')}</div>`;
+return`<div class="sh">${thumb(e)}<div class="grow"><input id="title" value="${esc(e.title)}"></div><button id="bpcopy">${ic('copy')}</button><button id="bpdel">${ic('trash')}</button><button data-close>${ic('x')}</button></div><div class="tabs">${['general','movement','logic'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')}</div><div class="body">${h}</div>`}
+function sheetTools(){const sp=SP(),ck=sp.clock||={tempo:120,beatsPerBar:4,stepsPerBeat:4},b=sp.backgroundColor;let h='';
+if(tab=='deck')h=`<div class="sec"><div class="row"><span class="grow">Variables</span><button class="sq" id="addgv" ${noVars?'disabled':''}>+</button></div>${noVars?'<p class="mut">Not downloaded for this deck. Run "hal ok" on it, then reload.</p>':varRows(G,'global','initialValue')}<p class="mut">Variables are shared between all cards in a deck.</p></div>`;
+if(tab=='layout')h=`<div class="sec"><div class="row"><label>Background</label><input type="color" id="bg" value="#${[b.r,b.g,b.b].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')}"></div><div class="row"><label>Snap to grid</label><input type="checkbox" id="snap" style="width:24px" ${$('#cv').dataset.snap?'checked':''}></div></div>`;
+if(tab=='clock')h=`<div class="sec">${Object.keys(ck).filter(k=>typeof ck[k]=='number').map(k=>`<div class="row"><label>${esc(k.replace(/([A-Z])/g,' $1').toLowerCase())}</label><input data-clock="${esc(k)}" value="${ck[k]}"></div>`).join('')}</div>`;
+return`<div class="sh"><button data-close>${ic('x')}</button><b>Tools</b><span style="width:28px"></span></div><div class="tabs">${['deck','layout','clock'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')}</div><div class="body">${h}</div>`}
+const lib=()=>`<div class="sh"><b>Library</b><button data-close>${ic('x')}</button></div><div class="body">${[['empty','hatch','Empty blueprint','Actor with no artwork or behavior'],['text','text','Text','Actor that displays text']].map(([k,i,t,d])=>`<button class="lib" data-new="${k}">${ic(i)}<span><b>${t}</b><br>${d}</span></button>`).join('')}</div>`;
+function draw(){const el=$('#sheet');if(sheet=='bp'&&!isBp(L()[cur]))sheet='';el.hidden=!sheet;if(!sheet)return;const y=el.querySelector('.body')?.scrollTop||0;el.innerHTML=sheet=='bp'?sheetBp():sheet=='tools'?sheetTools():lib();const b=el.querySelector('.body');b.scrollTop=y;if(sheet=='bp')art()}
+function all(){chrome();draw();render();bar()}
+function open_(s,t){sheet=s;tab=t;taDirty=false;draw();const b=$('#sheet .body');if(b)b.scrollTop=0}
+$('#strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='plus')return open_('lib');const i=b.dataset.bp;if(i==cur){add(i);commit()}else{cur=i;sel=-1;say('Tap again to place it')}all()};
+$('#actor').onclick=e=>{if(e.target.id=='edit'){cur=A()[sel].parentEntryId;open_('bp','general')}};
+$('#mv').onclick=()=>{mode='move';all()};$('#tf').onclick=()=>{mode='tf';all()};
+$('#dup').onclick=()=>{const n=structuredClone(A()[sel]);n.actorId=nextId();own(n).x=R(bodyOf(A()[sel]).x+.5,3);A().push(n);sel=A().length-1;commit();all()};
+$('#del').onclick=()=>{A().splice(sel,1);sel=-1;commit();all()};
+$('#front').onclick=()=>{A().push(...A().splice(sel,1));sel=A().length-1;commit();all()};
+$('#back').onclick=()=>{A().unshift(...A().splice(sel,1));sel=0;commit();all()};
+$('#gear').onclick=()=>open_('tools','deck');$('#undo').onclick=()=>step(-1);$('#redo').onclick=()=>step(1);
+const sh=$('#sheet');
+sh.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset,c=L()[cur]?.actorBlueprint.components;
+if('close'in d){sheet='';taDirty=false}else if(d.tab){tab=d.tab;taDirty=false;draw();return}
+else if(d.new){newBp(d.new=='text');sheet=''}
+else if(d.seg=='play')c.Drawing2.playMode=d.v;
+else if(d.seg=='motion'){const cur2=c.Moving?'Moving':c.RotatingMotion?'RotatingMotion':'';if(cur2==d.v)return;delete c.Moving;delete c.RotatingMotion;if(d.v)c[d.v]=structuredClone(MOVE[d.v])}
+else if(d.rm)delete c[d.rm];
+else if(t.id=='addlv')(c.LocalVariables||={localVariables:[],undoRedoCount:0,disabled:false}).localVariables.push({name:'var'+(c.LocalVariables.localVariables.length+1),value:0});
+else if(t.id=='addgv')G.push({id:U(),name:'variable'+(G.length+1),initialValue:0,lifetime:'deck',value:0});
+else if(d.vdel)(d.vdel=='global'?G:c.LocalVariables.localVariables).splice(+d.i,1);
+else if(t.id=='bpcopy'){const n=structuredClone(L()[cur]);n.entryId=U();n.title+=' copy';L()[n.entryId]=n;cur=n.entryId}
+else if(t.id=='bpdel'){if(!confirm('Delete this blueprint and every actor using it?'))return;delete L()[cur];S.snapshot.actors=A().filter(a=>a.parentEntryId!=cur);cur=null;sel=-1;sheet=''}
+else if(t.id=='apply'){try{c[t.dataset.k]=JSON.parse($('#ta').value);taDirty=false}catch(x){return say('Invalid JSON: '+x.message)}}
+else return;commit();all()};
+sh.oninput=e=>{if(e.target.id=='ta'){taDirty=true;bar()}};
+sh.onchange=e=>{const t=e.target,d=t.dataset,c=L()[cur]?.actorBlueprint.components;
+if(t.id=='raw'){taDirty=false;$('#rawbox').innerHTML=t.value?`<textarea id="ta" spellcheck="false">${esc(JSON.stringify(c[t.value],null,1))}</textarea><button class="out" id="apply" data-k="${esc(t.value)}">Apply</button>`:'';return}
+if(t.id=='ta')return;
+if(t.id=='title'){L()[cur].title=t.value;L()[cur].titleEdited=true}
+else if(t.id=='tags')(c.Tags||={disabled:false}).tagsString=t.value;
+else if(t.id=='addc'&&t.value)c[t.value]=structuredClone(DEF[t.value]);
+else if(d.c){if(d.ty=='boolean')c[d.c][d.f]=t.checked;else if(d.ty=='number'){if(t.value===''||isNaN(+t.value))return draw();c[d.c][d.f]=+t.value}else c[d.c][d.f]=t.value}
+else if(d.var){const v=(d.var=='global'?G:c.LocalVariables.localVariables)[d.i];v[d.f]=d.f=='name'?t.value:pv(t.value);if(d.f=='initialValue'&&'value'in v)v.value=v[d.f]}
+else if(t.id=='bg'){const b=SP().backgroundColor,h=t.value;['r','g','b'].forEach((k,i)=>b[k]=R(parseInt(h.slice(1+i*2,3+i*2),16)/255,5))}
+else if(t.id=='snap'){$('#cv').dataset.snap=t.checked?'1':'';return}
+else if(d.clock){if(isNaN(+t.value))return draw();SP().clock[d.clock]=+t.value}
+// no redraw of the sheet here: it would swallow the tap that caused this change
+commit();chrome();render();if(t.id=='addc')draw()};
+// ---- server ----
+async function call(path,opt){const r=await fetch(path,opt),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'HTTP '+r.status);return j}
+function load(j){S=j.scene;const s=S.snapshot;s.sceneProperties||={};s.sceneProperties.backgroundColor||={r:.89,g:.9,b:1,a:1};noVars=j.variables===null;G=j.variables||[];rev=j.rev;vrev=j.vrev;base=state();hist=[base];hi=0;taDirty=false}
+async function openCard(id){cardId='';try{load(await call('/api/card?id='+encodeURIComponent(id)));cardId=id;sel=-1;cur=null;sheet='';all();size();fit()}catch(e){say(e.message)}}
+$('#card').onchange=e=>{if(dirty()&&!confirm('Discard unsaved changes?')){e.target.value=cardId;return}openCard(e.target.value)};
+$('#save').onclick=async()=>{if(saving||!cardId)return;if(taDirty)return say('Press Apply on the JSON first.');saving=true;bar();document.body.inert=true;say('Saving and pushing to Castle…');let note;
+try{const j=await call('/api/card?id='+encodeURIComponent(cardId),{method:'POST',headers:{'Content-Type':'application/json','X-Hal-Editor':'1'},body:JSON.stringify({scene:S,variables:noVars?null:G,rev,vrev})});load(j);sel=-1;note=j.note}catch(e){note=e.message}
+saving=false;document.body.inert=false;all();say(note)};
+addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
+new ResizeObserver(()=>size()).observe($('#stage'));
+(async()=>{try{const d=await call('/api/deck'),s=$('#card');for(const c of d.cards){const o=document.createElement('option');o.value=c.id;o.textContent=c.title||c.id;s.appendChild(o)}if(!d.cards.length)return say('This deck has no cards.');s.value=d.current||d.cards[0].id;openCard(s.value)}catch(e){say(e.message)}})();
+</script></body></html>
