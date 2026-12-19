@@ -43,6 +43,7 @@ add_executable(hal
   src/cmd/push.cpp
   src/cmd/dev.cpp
   src/cmd/shell.cpp
+  src/cmd/thumb.cpp
   src/cmd/inspect.cpp
   src/cmd/fp.cpp
   src/cmd/grep.cpp
