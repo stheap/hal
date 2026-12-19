@@ -1,6 +1,6 @@
 /**
  * @file cmd/thumb.cpp
- * @brief `hal thumb`: change a deck's thumbnail (the card's background image on Castle).
+ * @brief The deck thumbnail (the card's background image on Castle), set through `hal config -d <deck> thumb <image>`.
  *
  * Castle keeps the thumbnail on the card, not in the deck files. It is uploaded as an image file
  * (uploadBase64) and attached to the card with `backgroundImageFileId`.
@@ -31,50 +31,7 @@ namespace {
 // Castle cards are 5:7 (portrait). 720x1008 is what the app itself produced for a deck's thumbnail.
 const int kDefW = 720, kDefH = 1008;
 
-struct Opts {
-    std::string deck, image, card;
-    std::string fit = "contain";   // contain | cover | stretch
-    std::string bg = "black";      // a colour, "blur" or "none"
-    std::string gravity = "center";
-    std::string crop;              // ImageMagick geometry, applied first, e.g. 600x800+10+20
-    std::string out;               // keep the processed image here
-    int w = kDefW, h = kDefH;
-    bool raw = false, dry = false, show = false, yes = false;
-};
-
-const char* kHelp =
-    "usage: hal thumb [<deck>] <image> [options]\n"
-    "   or: hal thumb [<deck>] --show\n"
-    "\n"
-    "Sets the deck's thumbnail. The image is resized to a 5:7 card (720x1008 by default).\n"
-    "\n"
-    "  --fit contain|cover|stretch   contain: whole image visible, padded (default)\n"
-    "                                cover:   fills the card, edges are cropped\n"
-    "                                stretch: distorts the image to the card\n"
-    "  --bg <colour>|blur|none       padding for 'contain': a colour (black, '#202020'),\n"
-    "                                'blur' = a blurred copy of the image, none = transparent\n"
-    "  --gravity <where>             which part 'cover' keeps: center (default), north, south,\n"
-    "                                east, west, northeast ...\n"
-    "  --crop <WxH+X+Y>              cut this part out of the image first\n"
-    "  --size <WxH>                  output size (default 720x1008; keep it 5:7)\n"
-    "  --card <card>                 another card than the first one\n"
-    "  --raw                         upload the file as it is, no resizing\n"
-    "  -o <file>                     also keep the processed image here\n"
-    "  --dry                         only make the image (to -o, or ./thumb-preview.png)\n"
-    "  --show                        print the current thumbnail and exit\n"
-    "  -y                            don't ask\n";
-
-bool takeVal(const std::vector<std::string>& a, size_t& i, const char* name, std::string& v) {
-    const std::string& t = a[i];
-    std::string eq = std::string(name) + "=";
-    if (t == name) {
-        if (i + 1 >= a.size()) { error(std::string("missing value for '") + name + "'"); throw std::invalid_argument(""); }
-        v = a[++i];
-        return true;
-    }
-    if (t.rfind(eq, 0) == 0) { v = t.substr(eq.size()); return true; }
-    return false;
-}
+using Opts = ThumbSettings;
 
 bool parseSize(const std::string& s, int& w, int& h) {
     int a = 0, b = 0;
@@ -187,75 +144,31 @@ std::vector<std::string> buildArgs(const std::string& magick, const Opts& o, con
     return a;
 }
 
-std::string pickDeck(const std::string& ref) {
-    std::string id = resolveRef('d', ref);
-    if (!id.empty()) return id;
-    bool mem = false;
-    fs::path dir = resolveEditDeckDir(&mem);
-    if (!dir.empty()) { try { return str(readJsonFile(dir / "deck.json"), "deckId"); } catch (...) {} }
+}  // namespace
+
+std::string checkThumb(const ThumbSettings& o) {
+    if (o.image.empty()) return "thumbnail: no image given";
+    if (o.fit != "contain" && o.fit != "cover" && o.fit != "stretch") return "thumb.fit must be contain, cover or stretch";
+    static const std::set<std::string> grav = {"center", "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"};
+    if (!grav.count(o.gravity)) return "bad thumb.gravity '" + o.gravity + "'";
+    if (!safeWord(o.bg)) return "bad thumb.bg value";
+    if (!o.crop.empty() && !safeWord(o.crop)) return "bad thumb.crop value";
+    if (o.w < 16 || o.h < 16 || o.w > 4096 || o.h > 4096) return "thumb.size must be WxH between 16 and 4096";
+    if (!fs::exists(o.image)) return "no such file: " + o.image;
     return "";
 }
 
-}  // namespace
+bool parseThumbSize(const std::string& s, ThumbSettings& o) { return parseSize(s, o.w, o.h); }
 
-int thumbCmd(const std::vector<std::string>& a) {
-    Opts o;
-    std::vector<std::string> pos;
-    try {
-        for (size_t i = 0; i < a.size(); i++) {
-            std::string v;
-            if (a[i] == "-h" || a[i] == "--help") { std::cerr << kHelp; return 0; }
-            else if (a[i] == "--raw") o.raw = true;
-            else if (a[i] == "--dry") o.dry = true;
-            else if (a[i] == "--show") o.show = true;
-            else if (a[i] == "-y" || a[i] == "--yes") o.yes = true;
-            else if (takeVal(a, i, "--fit", v)) o.fit = lowerStr(v);
-            else if (takeVal(a, i, "--bg", v)) o.bg = v;
-            else if (takeVal(a, i, "--gravity", v)) o.gravity = lowerStr(v);
-            else if (takeVal(a, i, "--crop", v)) o.crop = v;
-            else if (takeVal(a, i, "--card", v)) o.card = v;
-            else if (takeVal(a, i, "-o", v) || takeVal(a, i, "--out", v)) o.out = v;
-            else if (takeVal(a, i, "--size", v)) {
-                if (!parseSize(v, o.w, o.h)) { error("bad --size '" + v + "' (use WxH, e.g. 720x1008)"); return 129; }
-            } else if (a[i].size() > 1 && a[i][0] == '-') { error("unknown option: " + a[i]); std::cerr << kHelp; return 129; }
-            else pos.push_back(a[i]);
-        }
-    } catch (const std::invalid_argument&) { return 129; }
+std::string thumbnailInfo(const json& deck) {
+    if (!deck.is_object() || !deck.contains("initialCard") || !deck["initialCard"].is_object()) return "";
+    const json& bi = deck["initialCard"]["backgroundImage"];
+    if (!bi.is_object() || str(bi, "fileId").empty()) return "";
+    return str(bi, "width") + "x" + str(bi, "height") + " (file " + str(bi, "fileId") + ")";
+}
 
-    if (o.fit != "contain" && o.fit != "cover" && o.fit != "stretch") {
-        error("--fit must be contain, cover or stretch");
-        return 129;
-    }
-    static const std::set<std::string> grav = {"center", "north", "south", "east", "west", "northeast", "northwest", "southeast", "southwest"};
-    if (!grav.count(o.gravity)) { error("bad --gravity '" + o.gravity + "'"); return 129; }
-    if (!safeWord(o.bg) || (!o.crop.empty() && !safeWord(o.crop))) { error("bad --bg or --crop value"); return 129; }
-
-    if (o.show) { if (pos.size() > 1) { std::cerr << kHelp; return 129; } o.deck = pos.empty() ? "" : pos[0]; }
-    else if (pos.size() == 1) o.image = pos[0];
-    else if (pos.size() == 2) { o.deck = pos[0]; o.image = pos[1]; }
-    else { std::cerr << kHelp; return 129; }
-
-    // ---- show ----
-    std::string deckId;
-    if (!o.dry) {
-        deckId = pickDeck(o.deck);
-        if (deckId.empty()) { fatal("no deck: name one or run this inside a deck"); return 128; }
-    }
-    if (o.show) {
-        json d = api("query($d: ID!) { deck(deckId: $d) { title initialCard { cardId backgroundImage { url fileId width height } } } }",
-                     {{"d", deckId}})["data"]["deck"];
-        if (!d.is_object()) { fatal("deck '" + deckId + "' not found"); return 128; }
-        json bi = d["initialCard"]["backgroundImage"];
-        bool none = str(bi, "fileId").empty();
-        say("deck:      " + deckName(str(d, "title"), deckId));
-        say("card:      " + str(d["initialCard"], "cardId"));
-        say(none ? "thumbnail: none (Castle's default card)" : "thumbnail: " + str(bi, "width") + "x" + str(bi, "height") + "  file " + str(bi, "fileId"));
-        say("url:       " + str(bi, "url"));
-        return 0;
-    }
-
+int setThumbnail(const std::string& deckId, const ThumbSettings& o) {
     // ---- make the image ----
-    if (!fs::exists(o.image)) { error("no such file: " + o.image); return 1; }
     std::string data;
     fs::path tmp = fs::temp_directory_path() / ("hal-thumb-" + std::to_string(getpid()) + ".png");
     if (o.raw) {
@@ -264,7 +177,7 @@ int thumbCmd(const std::vector<std::string>& a) {
         std::string magick = findMagick();
         if (magick.empty()) {
             error("ImageMagick is needed to resize the image (pkg install imagemagick)");
-            hint("or use --raw to upload the file as it is");
+            hint("or set thumb.raw 1 to upload the file as it is");
             return 1;
         }
         std::string err;
@@ -275,8 +188,10 @@ int thumbCmd(const std::vector<std::string>& a) {
         }
         data = readAll(tmp);
     }
+    std::error_code ec;
+    fs::remove(tmp, ec);
     if (data.empty()) { error("the image is empty"); return 1; }
-    if (data.size() > 8u * 1024 * 1024) { error("the image is over 8 MB, make it smaller (--size)"); return 1; }
+    if (data.size() > 8u * 1024 * 1024) { error("the image is over 8 MB, make it smaller (thumb.size)"); return 1; }
     int iw = 0, ih = 0;
     pngSize(data, iw, ih);
 
@@ -285,8 +200,6 @@ int thumbCmd(const std::vector<std::string>& a) {
         std::ofstream(keep, std::ios::binary).write(data.data(), (std::streamsize)data.size());
         info("saved " + keep.string());
     }
-    std::error_code ec;
-    fs::remove(tmp, ec);
     if (o.dry) {
         say("dry run: " + (iw ? std::to_string(iw) + "x" + std::to_string(ih) + ", " : std::string()) + std::to_string(data.size() / 1024) + " KB, nothing uploaded");
         return 0;
@@ -337,8 +250,7 @@ int thumbCmd(const std::vector<std::string>& a) {
         if (!emptyScene && after.size() != scene.size())
             warning("the scene changed size (" + std::to_string(scene.size()) + " -> " + std::to_string(after.size()) +
                     " bytes), check the deck");
-        say("thumbnail set: " + str(bi, "width") + "x" + str(bi, "height") + " (file " + str(bi, "fileId") + ")");
-        say(deckUrl(deckId));
+        say("deck.thumbnail=" + str(bi, "width") + "x" + str(bi, "height") + " (file " + str(bi, "fileId") + ")");
         return str(bi, "fileId") == fileId ? 0 : 1;
     }
     warning("saved, but couldn't read the card back to check it");

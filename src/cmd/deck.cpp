@@ -4,6 +4,7 @@
  */
 #include "common.hpp"
 #include "cmd/deck.hpp"
+#include "cmd/thumb.hpp"
 #include "core/files.hpp"
 #include "core/ui.hpp"
 #include "core/util.hpp"
@@ -179,18 +180,44 @@ int deckNewCmd(const std::string& presetTitle) {
     return 0;
 }
 
-// ---- hal config -d <deck> [t|d|v|n value ...] ----
+// ---- hal config -d <deck> [t|d|v|n|thumb value ...] ----
 static std::string cfgKey(const std::string& raw) {
     std::string k = lowerStr(raw);
     if (k == "t" || k == "title") return "title";
     if (k == "d" || k == "desc" || k == "description") return "description";
     if (k == "v" || k == "vis" || k == "visibility") return "visibility";
     if (k == "n" || k == "nick" || k == "nickname") return "nickname";
+    if (k == "thumb" || k == "thumbnail") return "thumb";
+    static const std::set<std::string> thumbKeys = {"thumb.fit", "thumb.bg", "thumb.gravity", "thumb.crop",
+                                                    "thumb.size", "thumb.card", "thumb.raw", "thumb.out", "thumb.dry"};
+    if (thumbKeys.count(k)) return k;
+    return "";
+}
+
+// One `thumb` or `thumb.*` key. "" if it is fine, else what is wrong.
+static std::string applyThumbKey(const std::string& k, const std::string& v, ThumbSettings& ts) {
+    auto flag = [&](bool& out) -> std::string {
+        std::string l = lowerStr(trimStr(v));
+        if (l == "1" || l == "true" || l == "yes" || l == "on") out = true;
+        else if (l == "0" || l == "false" || l == "no" || l == "off") out = false;
+        else return k + " must be 1 or 0";
+        return "";
+    };
+    if (k == "thumb") ts.image = v;
+    else if (k == "thumb.fit") ts.fit = lowerStr(trimStr(v));
+    else if (k == "thumb.bg") ts.bg = trimStr(v);
+    else if (k == "thumb.gravity") ts.gravity = lowerStr(trimStr(v));
+    else if (k == "thumb.crop") ts.crop = trimStr(v);
+    else if (k == "thumb.card") ts.card = trimStr(v);
+    else if (k == "thumb.out") ts.out = v;
+    else if (k == "thumb.size") { if (!parseThumbSize(trimStr(v), ts)) return "thumb.size must be WxH, e.g. 720x1008"; }
+    else if (k == "thumb.raw") return flag(ts.raw);
+    else if (k == "thumb.dry") return flag(ts.dry);
     return "";
 }
 
 int configCmd(const std::vector<std::string>& a) {
-    const char* synopsis = "hal config -d <deck> [(t|d|v|n) <value>]...";
+    const char* synopsis = "hal config -d <deck> [(t|d|v|n|thumb) <value>]... [thumb.fit|bg|gravity|crop|size|card|raw|out|dry <value>]...";
     size_t i = 0;
     std::string ref;
     if (i < a.size() && (a[i] == "-d" || a[i] == "--deck")) {
@@ -203,31 +230,52 @@ int configCmd(const std::vector<std::string>& a) {
         fs::path dir = resolveEditDeckDir(&mem);
         if (!dir.empty()) { try { deckId = str(readJsonFile(dir / "deck.json"), "deckId"); } catch (...) {} }
     }
-    if (deckId.empty()) { usage(synopsis); return 129; }
 
     std::vector<std::pair<std::string, std::string>> sets;
-    bool yes = false;
+    ThumbSettings ts;
+    bool haveImage = false, thumbOpt = false, yes = false;
+    auto take = [&](const std::string& k, const std::string& v) -> bool {
+        if (k.rfind("thumb", 0) != 0) { sets.push_back({k, v}); return true; }
+        std::string bad = applyThumbKey(k, v, ts);
+        if (!bad.empty()) { error(bad); return false; }
+        if (k == "thumb") haveImage = true; else thumbOpt = true;
+        return true;
+    };
     while (i < a.size()) {
         const std::string& t = a[i];
         if (t == "-y" || t == "--yes") { yes = true; i++; continue; }
         size_t eq = t.find('=');
         if (eq != std::string::npos && !cfgKey(t.substr(0, eq)).empty()) {
-            sets.push_back({cfgKey(t.substr(0, eq)), t.substr(eq + 1)});
+            if (!take(cfgKey(t.substr(0, eq)), t.substr(eq + 1))) return 129;
             i++;
         } else if (!cfgKey(t).empty()) {
             if (i + 1 >= a.size()) { error("missing value for '" + t + "'"); return 129; }
-            sets.push_back({cfgKey(t), a[i + 1]});
+            if (!take(cfgKey(t), a[i + 1])) return 129;
             i += 2;
         } else {
             error("key does not exist: " + t);
-            hint("keys: t/title, d/description, v/visibility, n/nickname");
+            hint("keys: t/title, d/description, v/visibility, n/nickname, thumb <image> (+ thumb.fit|bg|gravity|crop|size|card|raw|out|dry)");
             return 1;
         }
     }
+    if (thumbOpt && !haveImage) {
+        error("thumb.* options need an image");
+        hint("hal config -d <deck> thumb <image> thumb.fit cover");
+        return 129;
+    }
+    if (haveImage) {
+        std::string bad = checkThumb(ts);
+        if (!bad.empty()) { error(bad); return 1; }
+        if (ts.dry) {  // only makes the image: no deck needed, nothing is changed
+            if (!sets.empty()) warning("thumb.dry is set: the other keys were not changed");
+            return setThumbnail(deckId, ts);
+        }
+    }
+    if (deckId.empty()) { usage(synopsis); return 129; }
 
     json d;
     {
-        d = api("query($deckId: ID!) { deck(deckId: $deckId) { deckId title caption visibility cards { cardId } } }",
+        d = api("query($deckId: ID!) { deck(deckId: $deckId) { deckId title caption visibility initialCard { backgroundImage { fileId width height } } cards { cardId } } }",
                 {{"deckId", deckId}})["data"]["deck"];
     }
     if (!d.is_object()) { fatal("repository '" + deckId + "' not found"); return 128; }
@@ -235,12 +283,13 @@ int configCmd(const std::vector<std::string>& a) {
     if (vis.empty()) vis = "private";
     std::string nick = getNick('d', deckId);
 
-    if (sets.empty()) {  // just show it
+    if (sets.empty() && !haveImage) {  // just show it
         // like 'git config --list'
         say("deck.title=" + title);
         say("deck.description=" + flat(cap));
         say("deck.visibility=" + vis);
         say("deck.nickname=" + nick);
+        say("deck.thumbnail=" + thumbnailInfo(d));
         return 0;
     }
 
@@ -282,6 +331,7 @@ int configCmd(const std::vector<std::string>& a) {
         autoSyncDeck(deckId);
     }
     if (newNick != nick) setNick('d', deckId, newNick);
+    if (haveImage) return setThumbnail(deckId, ts);
     return 0;
 }
 

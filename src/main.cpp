@@ -11,7 +11,6 @@
 #include "cmd/history.hpp"
 #include "cmd/push.hpp"
 #include "cmd/shell.hpp"
-#include "cmd/thumb.hpp"
 #include "cmd/inspect.hpp"
 #include "cmd/fp.hpp"
 #include "cmd/grep.hpp"
@@ -58,9 +57,8 @@ static void printHelp() {
         "decks on Castle\n"
         "   list -d [-a]                  list decks: [count] [-new|-old|-az] [-a] [-page:n]\n"
         "   find -d <text>                find decks by title, description or nickname\n"
-        "   config -d <deck> [t|d|v|n ..] show or edit a deck's title, description, visibility, nickname\n"
+        "   config -d <deck> [t|d|v|n|thumb ..] show or edit a deck's title, description, visibility, nickname, thumbnail\n"
         "   rm -d <deck> [-y]             delete a deck\n"
-        "   thumb [<deck>] <image> [..]   set the thumbnail: --fit contain|cover|stretch, --bg, --gravity, --crop, --size ('hal thumb -h')\n"
         "\n"
         "compare\n"
         "   fp -c <original> <deck>       similarity %  [-bp|-logic|..|-why <blueprint>]\n"
@@ -162,7 +160,6 @@ static int dispatch(std::vector<std::string> a) {
     }
     if (cmd == "clone" || cmd == "remix") { remixCmd("remix " + joinArgs(a)); return 0; }
     if (cmd == "config") return configCmd(a);
-    if (cmd == "thumb" || cmd == "thumbnail") return thumbCmd(a);
     if (cmd == "commit") return commitCmd(a);
     if (cmd == "push") { pushCmd("push " + joinArgs(a)); return 0; }
     if (cmd == "rm" || cmd == "delete") {
