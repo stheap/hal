@@ -321,8 +321,10 @@ const SPEC={create:{entryId:'',coordinateSystem:'relative position',xOffset:0,yO
  'play song':{loop:false,quantize:false},'stop track':{trackIndex:0},'mute track':{trackIndex:0},'unmute track':{trackIndex:0},'set clock tempo':{tempo:120},exists:{actor:{kind:'self',tag:''}}};
 const WHEN={create:{xOffset:q=>q.coordinateSystem=='relative position',yOffset:q=>q.coordinateSystem=='relative position',angle:q=>q.coordinateSystem=='relative angle and distance',distance:q=>q.coordinateSystem=='relative angle and distance',xAbsolute:q=>q.coordinateSystem=='absolute position',yAbsolute:q=>q.coordinateSystem=='absolute position'}};
 for(const k of['save variable to scoped leaderboard','show scoped leaderboard'])WHEN[k]={dailyScopeTimezone:q=>q.scope=='daily',customScope:q=>q.scope=='scoped'};
-const pval=(n,k)=>n.params?.[k]??SPEC[n.name]?.[k];
-function pkeys(n){const q=n.params||{},sp=SPEC[n.name]||{},w=WHEN[n.name]||{},eff={...sp,...q};
+// SPEC/WHEN describe responses and conditions; a trigger can share a name with one ('create') and must not inherit them
+const isTrg=n=>[pend,...rs()].some(r=>r&&r.trigger===n),spec=n=>isTrg(n)?{}:SPEC[n.name]||{};
+const pval=(n,k)=>n.params?.[k]??spec(n)[k];
+function pkeys(n){const q=n.params||{},sp=spec(n),w=WHEN[n.name]||{},eff={...sp,...q};
  return[...new Set([...Object.keys(sp),...Object.keys(q)])].filter(k=>k!='nextResponse'&&!isN(q[k])&&!HID.has(k)&&k!='colorsAreCustomized'&&(!w[k]||w[k](eff)))}
 const isCol=v=>v&&typeof v=='object'&&['r','g','b'].every(k=>typeof v[k]=='number');
 const colHex=c=>'#'+[c.r,c.g,c.b].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');

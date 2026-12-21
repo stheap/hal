@@ -260,11 +260,11 @@ function sentence(n){
  case'move to back':t='Move this actor to the back';break;case'move to front':t='Move this actor to the front';break;
  case'set shared ownership':t=`Change shared control to ${P(p.control=='session'||p.control=='session controlled'?'session controlled':'player controlled')}`;break;
  // ---- cards, actors, text
- case'send player to card':t=`Send player to card: ${P(p.cardId&&RC.cards?.[p.cardId]||'(card)')}`;break;
+ case'send player to card':t=`Send player to card: ${P(p.card?.cardId&&[...document.querySelectorAll('#card option')].find(o=>o.value==p.card.cardId)?.textContent||'(card)')}`;break;
  case'send player to last update card':t='Send player to the most recent update card';break;
  case'restart scene':t='Restart this card';break;
- case'create':{const bp=p.blueprintId&&RC.bp?.[p.blueprintId];const cs=p.coordinateSystem;
-  const at=cs=='relative'?` at offset (${ex(p.xOffset)}, ${ex(p.yOffset)})`:cs=='polar'||p.distance!==undefined?` at angle ${ex(p.angle)}, distance ${ex(p.distance)}`:p.xAbsolute!==undefined?` at (${ex(p.xAbsolute)}, ${ex(p.yAbsolute)})`:'';
+ case'create':{const bp=p.entryId&&RC.bp?.[p.entryId];const cs=p.coordinateSystem;
+  const at=cs=='relative position'?` at offset (${ex(p.xOffset??0)}, ${ex(p.yOffset??0)})`:cs=='relative angle and distance'?` at angle ${ex(p.angle??0)}, distance ${ex(p.distance??0)}`:cs=='absolute position'?` at (${ex(p.xAbsolute??0)}, ${ex(p.yAbsolute??0)})`:'';
   t=`Create ${P(bp||'actor')}${at?P(at):''}`;kids.push([null,p.body||p.action]);break}
  case'create text':{const act=p.action,tap=act=='perform response'?'performs response':act=='dismiss'?'dismisses':'does nothing';
   t=`Create text box ${P('"'+(p.content??'')+'"')} with colors ${isCol(p.foregroundColor)?sw(p.foregroundColor):''}${isCol(p.backgroundColor)?sw(p.backgroundColor):''} that ${P(tap)} when tapped${act=='perform response'?':':''}`;
