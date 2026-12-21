@@ -13,6 +13,16 @@ const C=a=>L()[a.parentEntryId]?.actorBlueprint?.components,own=a=>(((a.bp||={})
 const bodyOf=a=>({x:0,y:0,angle:0,widthScale:1,heightScale:1,...C(a)?.Body,...a.bp?.components?.Body});
 const bounds=c=>c.Body.editorBounds||{minX:-(c.Body.width||1)/2,maxX:(c.Body.width||1)/2,minY:-(c.Body.height||1)/2,maxY:(c.Body.height||1)/2};
 const state=()=>JSON.stringify([S,G]),dirty=()=>!!cardId&&(taDirty||state()!==base);
+// old sheet content fades out, then the new fades in. The swap itself stays synchronous:
+// old nodes move into a click-through overlay, appended last so lookups find the new ones first.
+function crossfade(el,on){el.querySelector(':scope>.xghost')?.remove();if(!on)return()=>{};
+ const s=[...el.querySelectorAll('*')].filter(n=>n.scrollTop||n.scrollLeft).map(n=>[n,n.scrollTop,n.scrollLeft]),g=document.createElement('div');g.className='xghost';g.append(...el.childNodes);
+ return()=>{const enter=n=>n.animate([{opacity:0},{opacity:1}],{duration:150,delay:90,fill:'backwards'});
+  // header bits that look the same before and after (close button, title, handle) stay put
+  const bar='.rh,.sh,.tabs,.ra',pair=(n,o)=>{if(n.matches(bar)&&o?.matches(bar)){o.style.background='none';o.style.borderColor='transparent';[...n.children].forEach((c,i)=>pair(c,o.children[i]))}
+   else if(n.outerHTML==o?.outerHTML)o.style.visibility='hidden';else enter(n)};
+  [...el.children].forEach((c,i)=>pair(c,g.children[i]));
+  el.append(g);for(const[n,t,l]of s){n.scrollTop=t;n.scrollLeft=l}g.animate({opacity:0},{duration:90,fill:'forwards'}).onfinish=()=>g.remove()}}
 function say(t){clearTimeout(say.t);$('#msg').hidden=!t;$('#msg').textContent=t;if(t)say.t=setTimeout(()=>$('#msg').hidden=true,6000)}
 function commit(){const s=state();if(s!==hist[hi]){hist.splice(hi+1);hist.push(s);if(hist.length>40)hist.shift();hi=hist.length-1}bar()}
 function step(d){if(!hist[hi+d])return;hi+=d;[S,G]=JSON.parse(hist[hi]);sel=-1;if(!isBp(L()[cur]))cur=null;all()}
@@ -124,16 +134,16 @@ return`<textarea ${at('content','string')} style="height:110px;font:16px cf-DMSa
 +row('Font',sel('fontName',TFONTS,t.fontName||'DMSans'))+row('Size',num('fontSize',t.fontSize??10))+row('Size scale',num('fontSizeScale',t.fontSizeScale??1))
 +row('Align',sel('alignment',['left','center','right'],t.alignment||'left'))+row('Vertical',sel('verticalAlignment',['top','middle','bottom'],t.verticalAlignment||'top'))
 +row('Color',`<input type="color" ${at('color','color')} value="#${[col.r,col.g,col.b].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')}">`)
-+row('Opacity',num('opacity',t.opacity??1))+row('Order',num('order',t.order??1))+row('Visible',`<input type="checkbox" style="width:24px" ${at('visible','boolean')} ${t.visible===false?'':'checked'}>`)}
++(t.backgroundColor?row('Background',`<input type="color" ${at('backgroundColor','color')} value="#${['r','g','b'].map(k=>Math.round(t.backgroundColor[k]*255).toString(16).padStart(2,'0')).join('')}">`):'')+(t.emsPerLine!=null?row('Ems per line',num('emsPerLine',t.emsPerLine)):'')+row('Opacity',num('opacity',t.opacity??1))+row('Order',num('order',t.order??1))+row('Visible',`<input type="checkbox" style="width:24px" ${at('visible','boolean')} ${t.visible===false?'':'checked'}>`)}
 
 // ---- rule sentences ---------------------------------------------------------
 // Wording follows the Castle app's own rule renderer (recovered from its JS bundle),
 // so "Repeat every 0.0167 seconds / If actor variable $just equals 1" reads the same here.
 const RULES=(()=>{  // everything lives in here so none of these short names can collide with the page's own
 const CMP={equal:'equals','not equal':'does not equal','greater than':'is greater than','greater or equal':'is greater than or equal to','less than':'is less than','less or equal':'is less than or equal to'};
-const BEH={Body:'Layout',Solid:'Solid',Moving:'Motion',Friction:'Friction',Slowdown:'Slow down',SpeedLimit:'Speed limit',Sliding:'Axis lock',AnalogStick:'Analog stick',Falling:'Gravity',Bouncy:'Bounce',Drawing2:'Drawing',Text:'Text',Tags:'Tags',Counter:'Counter',Drag:'Drag',Rules:'Rules',LocalVariables:'Variables',Sling:'Slingshot',Tilt:'Tilt',Camera:'Camera',Music:'Music',Link:'Portal',Shared:'Shared',Styles:'Styles',Script:'Script'};
-// behaviorId -> component. Only ids confirmed in the app bundle; anything else is inferred from the property name.
-const BID={1:'Body',7:'Moving',10:'Slowdown',16:'Rules',17:'Tags',20:'Drawing2',21:'AnalogStick'};
+const BEH={RotatingMotion:'Fixed motion',VideoCamera:'Video camera',VideoCameraFeature:'Camera feature',Body:'Layout',Solid:'Solid',Moving:'Motion',Friction:'Friction',Slowdown:'Slow down',SpeedLimit:'Speed limit',Sliding:'Axis lock',AnalogStick:'Analog stick',Falling:'Gravity',Bouncy:'Bounce',Drawing2:'Drawing',Text:'Text',Tags:'Tags',Counter:'Counter',Drag:'Drag',Rules:'Rules',LocalVariables:'Variables',Sling:'Slingshot',Tilt:'Tilt',Camera:'Camera',Music:'Music',Link:'Portal',Shared:'Shared',Styles:'Styles',Script:'Script'};
+// behaviorId -> component, read from AllBehaviors::byId in libcastle-core.so
+const BID={1:'Body',5:'Solid',6:'Bouncy',7:'Moving',8:'Falling',9:'Sliding',10:'Slowdown',11:'Friction',12:'SpeedLimit',13:'RotatingMotion',14:'Sling',15:'Drag',16:'Rules',17:'Tags',18:'Counter',19:'Text',20:'Drawing2',21:'AnalogStick',22:'Music',23:'LocalVariables',24:'Camera',25:'Tilt',26:'Link',27:'VideoCamera',28:'VideoCameraFeature',29:'Script',30:'Styles',31:'Shared'};
 const POWNER={x:'Body',y:'Body',angle:'Body',widthScale:'Body',heightScale:'Body',vx:'Moving',vy:'Moving',angularVelocity:'Moving',density:'Moving',rotationsPerSecond:'Moving',currentFrame:'Drawing2',initialFrame:'Drawing2',framesPerSecond:'Drawing2',playMode:'Drawing2',loopStartFrame:'Drawing2',loopEndFrame:'Drawing2',content:'Text',fontSize:'Text',fontName:'Text',alignment:'Text',tagsString:'Tags',gravity:'Falling',friction:'Friction',maximumSpeed:'SpeedLimit',motionSlowdown:'Slowdown',rotationSlowdown:'Slowdown',speed:'AnalogStick',zoom:'Camera'};
 const PL={angle:'Rotation',borderRadius:'Border Radius',borderWidth:'Border Width',density:'Density',dropShadowOffsetX:'Shadow X Offset',dropShadowOffsetY:'Shadow Y Offset',dropShadowOpacity:'Shadow Opacity',framesPerSecond:'Frames per second',heightScale:'Height Scale',maxValue:'Maximum value',minValue:'Minimum value',offsetX:'Offset X',offsetY:'Offset Y',opacity:'Opacity',paddingBottom:'Padding Bottom',paddingLeft:'Padding Left',paddingRight:'Padding Right',paddingTop:'Padding Top',value:'Initial value',vx:'X velocity',vy:'Y velocity',widthScale:'Width Scale',x:'X Position',y:'Y Position',zoom:'Zoom'};
 const ACT={self:'My own',creator:'Creator',closest:'Closest',other:'Other',teller:'Teller'};
@@ -215,7 +225,7 @@ function sentence(n){
  // ---- conditions
  case'coin flip':t=`a coin flip shows heads with probability ${val(p.probability)}`;break;
  case'is colliding':t=`this is colliding with ${p.tag?'tag '+P(tag(p.tag)):'any tag'}`;break;
- case'exists':t=`actor exists: ${P(ACT[p.actor]||p.actor||'Myself')}`;break;
+ case'exists':{const x=p.actor,k=x?.kind??x;t=`actor exists: ${P((ACT[k]||k||'Myself')+(x?.tag?' #'+x.tag:''))}`;break}
  case'expression meets condition':t=`expression meets condition: ${val(p.lhs)} ${cmp(p.comparison)} ${val(p.rhs)}`;break;
  case'is in screen':t=`this is being played ${P({party:'from a party',feed:'in a feed',editor:'in the editor'}[p.screenType]||p.screenType||'')}`;break;
  case'variable meets condition':t=`${isActor(p.variableId)?'actor variable':'variable'} ${P(vname(p.variableId))} ${cmp(p.comparison)} ${val(p.value)}`;break;

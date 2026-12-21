@@ -32,7 +32,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:8px;hei
 .th{width:44px;height:44px;object-fit:contain;background:var(--sc);flex:none}
 .grow{flex:1;min-width:0}.out{border:1.5px solid var(--on);border-radius:6px;padding:8px 12px}
 #sheet{position:fixed;left:0;right:0;bottom:0;height:56%;background:var(--sf);border-radius:18px 18px 0 0;box-shadow:0 -2px 14px #0004;display:flex;flex-direction:column;z-index:3}
-[hidden]:not(#sheet):not(#re):not(#redim):not(#msg):not(.tool):not(#actor):not(#tst){display:none!important}
+[hidden]:not(#sheet):not(#re):not(#redim):not(#msg):not(.tool):not(#actor):not(#tst):not(#repop){display:none!important}
 .sh{display:flex;align-items:center;gap:18px;padding:14px 18px;flex:none}.sh b{flex:1;text-align:center}
 .sh input{border:0;font-weight:700;width:100%;min-width:0}
 .tabs{display:flex;gap:28px;padding:0 24px;border-bottom:1px solid var(--ol);flex:none}
@@ -119,3 +119,13 @@ header{height:calc(60px + env(safe-area-inset-top,0px));padding:env(safe-area-in
 .xsw{display:flex;justify-content:center;margin:6px 0}
 #re select.pin{width:100%}
 #re .cat{font-weight:700;padding:12px 16px 4px}
+
+/* fade out on close; opening stays instant */
+#redim,#repop,#msg{transition:opacity .15s ease,display .15s allow-discrete}
+:is(#redim,#repop,#msg)[hidden]{display:none;opacity:0;pointer-events:none}
+/* subtle gradients */
+header{background:linear-gradient(#1f1c25,var(--bg))}
+.sh,.rh{background:linear-gradient(#292630,var(--sf));border-radius:18px 18px 0 0}
+.tool,#actor{background:linear-gradient(#27242d,#1e1c23)}
+.xghost{position:absolute;inset:0;display:flex;flex-direction:column;pointer-events:none}
+.swatch{width:44px;height:34px;padding:2px;border:1.5px solid var(--on);border-radius:6px;background:var(--sf)}

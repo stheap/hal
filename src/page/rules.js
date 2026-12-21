@@ -13,27 +13,30 @@ const TP={collide:[1,()=>({tag:''})],tap:[1,()=>({})],press:[1,()=>({})],'touch 
  'velocity changes':[7,()=>({})],'stops moving':[7,()=>({})],'enter camera viewport':[1,()=>({})],'exit camera viewport':[1,()=>({})],
  'animation loop':[20,()=>({})],'animation end':[20,()=>({})],'animation frame changes':[20,()=>({})]};
 const RP={'set behavior property':()=>({behaviorId:1,propertyName:'x',value:0,relative:false}),'change variable':()=>({variableId:fv(),changeBy:1}),'set variable':()=>({variableId:vref(),setToValue:0,relative:false}),
- create:()=>({entryId:fb(),xOffset:0,yOffset:0}),destroy:()=>({}),wait:()=>({duration:1,intervalType:'second',quantize:true}),'enable behavior':()=>({behaviorId:1}),'disable behavior':()=>({behaviorId:1}),'restart scene':()=>({}),
+ create:()=>({entryId:fb(),coordinateSystem:'relative position',xOffset:0,yOffset:0,depth:'in front of all actors',action:'none'}),destroy:()=>({}),wait:()=>({duration:1,intervalType:'second',quantize:true}),'enable behavior':()=>({behaviorId:1}),'disable behavior':()=>({behaviorId:1}),'restart scene':()=>({}),
  note:()=>({note:''}),'stop repeating':()=>({}),'stop all sound':()=>({}),'play sound':()=>({type:'library',playbackRate:1,amplitude:1,pan:0,recordingUrl:'',uploadUrl:'',category:'random',seed:1337,mutationSeed:0,mutationAmount:5,midiNote:60,waveform:'square',attack:0,release:0.4,wait:false}),'add tag':()=>({tag:''}),'remove tag':()=>({tag:''}),'move to front':()=>({}),'move to back':()=>({}),
  'move toward own angle':()=>({speed:0}),'move toward actor':()=>({speed:0,tag:''}),'face direction of motion':()=>({lerp:0.1}),'follow with camera':()=>({}),'hide text':()=>({}),
  'set random seed':()=>({seed:0}),'reset all variables':()=>({}),'vibrate device':()=>({style:'medium'}),
  // text and visibility
  'create text':()=>({content:'',foregroundColor:{r:0.14117,g:0.13333,b:0.20392,a:1},backgroundColor:{r:0.89019,g:0.90196,b:1,a:1},colorsAreCustomized:false,action:'dismiss'}),
- show:()=>({}),hide:()=>({}),'set layer visible':()=>({layer:'',visible:true}),
+ show:()=>({}),hide:()=>({}),'set layer visible':()=>({layer:1,visible:true}),
  // variables, counters, tickers
  'reset variable':()=>({variableId:vref()}),'set counter':()=>({setToValue:0,relative:false}),'modify ticker':()=>({variableId:vref(),byValue:1}),'reset ticker':()=>({variableId:vref()}),
  // leaderboards: variableId is a plain id string here (the app's fixLeaderboardVariableIds flattens {id} to the id)
- 'save variable to leaderboard':()=>({variableId:fv()}),'save variable to scoped leaderboard':()=>({variableId:fv(),scope:'user'}),
- 'show leaderboard':()=>({variableId:fv(),type:'high',label:''}),'show scoped leaderboard':()=>({variableId:fv(),type:'high',label:'',scope:'user'}),
+ 'save variable to leaderboard':()=>({variableId:fv()}),'save variable to scoped leaderboard':()=>({variableId:fv(),scope:'global'}),
+ 'show leaderboard':()=>({variableId:fv(),type:'high',label:''}),'show scoped leaderboard':()=>({variableId:fv(),type:'high',label:'',scope:'global'}),
  // player and cards
- 'send player to card':()=>({cardId:''}),'send player to last update card':()=>({}),'send message to party':()=>({message:''}),'share text':()=>({message:''}),'set shared ownership':()=>({control:'session'})};
+ 'send player to card':()=>({card:{}}),'send player to last update card':()=>({}),'send message to party':()=>({message:''}),'share text':()=>({message:''}),'set shared ownership':()=>({control:'session'})};
 // NOTE: 'set counter' is registered on the engine's CounterBehavior; no saved deck uses it, so its owner id is UNVERIFIED (16 assumed).
-const RO={'add tag':17,'remove tag':17,'move toward own angle':7,'move toward actor':7,'face direction of motion':1};  // responses not owned by Rules (16)
+Object.assign(RP,{'act on':()=>({relation:'all',tag:''}),'act on closest':()=>({relation:'all',tag:''}),'act on other':()=>({}),'play song':()=>({loop:false,quantize:false}),'stop song':()=>({}),'stop track':()=>({trackIndex:0}),'mute track':()=>({trackIndex:0}),'unmute track':()=>({trackIndex:0}),'set clock tempo':()=>({tempo:120})});
+const RO={'set counter':18,show:19,hide:19,'set layer visible':20,'set shared ownership':31,'play song':22,'stop song':22,'stop track':22,'mute track':22,'unmute track':22,'add tag':17,'remove tag':17,'move toward own angle':7,'move toward actor':7,'face direction of motion':1};  // responses not owned by Rules (16)
 const CP={'variable meets condition':()=>({variableId:vref(),comparison:'equal',value:0}),'expression meets condition':()=>({comparison:'equal',lhs:0,rhs:0}),
  'has tag':()=>({tag:''}),'is colliding':()=>({tag:''}),'is in camera viewport':()=>({}),'coin flip':()=>({probability:0.5}),exists:()=>({actor:{kind:'self',tag:''}})};
-const CO={'has tag':17,'is colliding':1,'is in camera viewport':1};
+Object.assign(CP,{'counter meets condition':()=>({comparison:'equal',value:0}),'animation frame meets condition':()=>({comparison:'equal',frame:1}),'is layer visible':()=>({layer:1}),'does not have tag':()=>({tag:''}),'is in screen':()=>({screenType:'feed'}),'shared actor created by player':()=>({})});
+const CO={'counter meets condition':18,'animation frame meets condition':20,'is layer visible':20,'does not have tag':17,'shared actor created by player':31,'has tag':17,'is colliding':1,'is in camera viewport':1};
 const CMPN=['equal','not equal','greater than','greater or equal','less than','less or equal'];
 const CMPT={equal:'equals','not equal':'does not equal','greater than':'is greater than','greater or equal':'is greater than or equal to','less than':'is less than','less or equal':'is less than or equal to'};
+Object.assign(TP,{'counter changes':[18,()=>({})],'counter reaches value':[18,()=>({comparison:'equal',value:0})]});
 const newT=n=>mk(n,TP[n][1](),TP[n][0]),newR=n=>mk(n,RP[n](),RO[n]??16),newC=n=>mk(n,CP[n](),CO[n]??16);
 // a node's place is a path like "2.response.params.nextResponse"; the first part is a rule index, or "p" for the new rule not yet added
 const rs=()=>(C.Rules||={rules:[],disabled:false}).rules;
@@ -66,18 +69,26 @@ Object.assign(RK,{'create text':'Create a text box',show:'Show this text',hide:'
  'send player to card':'Send player to a different card','send player to last update card':'Send player to the most recent update card','send message to party':'Send a message to the party','share text':'Offer to share text','set shared ownership':'Change who controls a shared actor'});
 const CL={'variable meets condition':'variable','expression meets condition':'expression','has tag':'this has','is colliding':'this is colliding with','is in camera viewport':'this is in the camera viewport','coin flip':'a coin flip shows heads with probability',exists:'this actor exists'};
 const CK={'variable meets condition':'A variable meets a condition','expression meets condition':'An expression meets a condition','has tag':'This has a tag','is colliding':'This is colliding with a tag','is in camera viewport':'This is in the camera viewport','coin flip':'A coin flip','exists':'An actor exists'};
-const TC={General:['collide','create','destroy'],Controls:['tap','press','touch down','touch up','drag start','drag stop','sling','analog stick begins','analog stick ends'],Variables:['variable changes','variable reaches value'],Tags:['gain tag','lose tag'],Motion:['velocity changes','stops moving'],Camera:['enter camera viewport','exit camera viewport'],Animation:['animation loop','animation end','animation frame changes']};
-const RC2={General:['create','destroy','restart scene','add tag','remove tag'],Text:['create text','hide text','show','hide'],Visibility:['set layer visible'],Order:['move to front','move to back'],Variables:['set variable','change variable','reset variable','reset all variables','set random seed'],Counters:['set counter','modify ticker','reset ticker'],Leaderboards:['save variable to leaderboard','save variable to scoped leaderboard','show leaderboard','show scoped leaderboard'],Cards:['send player to card','send player to last update card'],Party:['send message to party','share text','set shared ownership'],Behavior:['set behavior property','enable behavior','disable behavior'],Motion:['move toward own angle','move toward actor','face direction of motion','follow with camera'],Time:['wait','stop repeating'],Sound:['play sound','stop all sound','vibrate device'],Meta:['note']};
-const CC={General:['variable meets condition','expression meets condition','coin flip','exists'],Tags:['has tag'],Position:['is colliding','is in camera viewport']};
+const TC={General:['collide','create','destroy'],Controls:['tap','press','touch down','touch up','drag start','drag stop','sling','analog stick begins','analog stick ends'],Variables:['variable changes','variable reaches value'],Tags:['gain tag','lose tag'],Motion:['velocity changes','stops moving'],Camera:['enter camera viewport','exit camera viewport'],Animation:['animation loop','animation end','animation frame changes'],Counters:['counter changes','counter reaches value']};
+const RC2={General:['create','destroy','restart scene','add tag','remove tag'],Text:['create text','hide text','show','hide'],Visibility:['set layer visible'],Order:['move to front','move to back'],Variables:['set variable','change variable','reset variable','reset all variables','set random seed'],Counters:['set counter','modify ticker','reset ticker'],Leaderboards:['save variable to leaderboard','save variable to scoped leaderboard','show leaderboard','show scoped leaderboard'],Cards:['send player to card','send player to last update card'],Party:['send message to party','share text','set shared ownership'],Behavior:['set behavior property','enable behavior','disable behavior'],Actors:['act on','act on closest','act on other'],Music:['play song','stop song','stop track','mute track','unmute track','set clock tempo'],Motion:['move toward own angle','move toward actor','face direction of motion','follow with camera'],Time:['wait','stop repeating'],Sound:['play sound','stop all sound','vibrate device'],Meta:['note']};
+const CC={General:['variable meets condition','expression meets condition','coin flip','exists'],Tags:['has tag','does not have tag'],Position:['is colliding','is in camera viewport'],Other:['counter meets condition','animation frame meets condition','is layer visible','is in screen','shared actor created by player']};
+Object.assign(TL,{'counter changes':'the counter changes','counter reaches value':'the counter'});
+Object.assign(RL,{'play song':'Play song','stop song':'Stop song','stop track':'Stop track','mute track':'Mute track','unmute track':'Unmute track','set clock tempo':'Set clock tempo'});
+Object.assign(CL,{'counter meets condition':'counter','animation frame meets condition':'animation frame','is layer visible':'layer is visible','does not have tag':'this does not have','is in screen':'this is shown','shared actor created by player':'created by a player'});
+Object.assign(CK,{'counter meets condition':'The counter meets a condition','animation frame meets condition':'The animation frame meets a condition','is layer visible':'An artwork layer is visible','does not have tag':'This does not have a tag','is in screen':'This is in the editor or feed','shared actor created by player':'A player created this shared actor'});
 const pk=(kind,n)=>kind=='trg'?TK[n]||'When '+(TL[n]||n):kind=='cnd'?CK[n]||CL[n]||human(n):RK[n]||RL[n]||human(n);
 const HID=new Set(['quantize']);
-const PFX={byValue:'by',layer:'layer',message:'message',label:'label',control:'control',scope:'scope',tag:'tag',speed:'speed',lerp:'turn',seed:'seed',duration:'for',setToValue:'to',changeBy:'by',xOffset:'x',yOffset:'y',frame:'frame',style:'style'};
-const pfx=(n,k)=>n.name=='collide'&&k=='tag'?'with tag':(n.name=='add tag'||n.name=='remove tag')&&k=='tag'?'':n.name=='set behavior property'&&k=='value'?'to':n.name.startsWith('act on')&&k=='tag'?'with tag':PFX[k]||'';
+const PFX={byValue:'by',layer:'layer',message:'message',label:'label',control:'control',scope:'scope',tag:'tag',speed:'speed',lerp:'turn',seed:'seed',duration:'for',coordinateSystem:'at',depth:'depth',action:'on tap',relation:'relation',angle:'angle',distance:'distance',xAbsolute:'x',yAbsolute:'y',probability:'probability',type:'sorted by',dailyScopeTimezone:'in',customScope:'scope key',trackIndex:'on',tempo:'to',screenType:'',card:'',value:'value',setToValue:'to',changeBy:'by',xOffset:'x',yOffset:'y',frame:'frame',style:'style'};
+const pfx=(n,k)=>k=='action'&&n.name=='create'?'then':n.name=='collide'&&k=='tag'?'with tag':(n.name=='add tag'||n.name=='remove tag')&&k=='tag'?'':n.name=='set behavior property'&&k=='value'?'to':n.name.startsWith('act on')&&k=='tag'?'with tag':PFX[k]||'';
 const sfx=(n,k)=>k=='count'?'times':n.name.startsWith('act on')&&k=='tag'&&n.name!='act on other'?'to perform':'';
 function show(n,k,v){
  if(typeof v=='boolean')return lab(k)+': '+(v?'yes':'no');
+ const o=picks(n,k)?.find(x=>x[0]===v);if(o)return o[1];
+ if(k=='card')return[...document.querySelectorAll('#card option')].find(o=>o.value==v?.cardId)?.textContent||'(choose card)';
+ if(k=='content'&&v==='')return'write the text';
+ if(k=='dailyScopeTimezone'&&v==='')return'default timezone';
  if(k=='variableId')return RULES.vname(v);
- if(k=='entryId')return(bps().find(([i])=>i==v)||[])[1]||'(blueprint)';
+ if(k=='entryId')return(bps().find(([i])=>i==v)||[])[1]?.title||'(blueprint)';
  if(k=='comparison')return CMPT[v]||v;
  if(k=='intervalType')return v=='second'?'seconds':v;
  if(k=='behaviorId')return RULES.beh(v,n.params?.propertyName);
@@ -119,9 +130,10 @@ function frag(p,n,kind){const q=n.params||{},nm=n.name;
  if(nm=='if'&&isN(q.condition))h+=frag(p+'.params.condition',q.condition,'cnd');
  if(CARD[nm])return h+pcard(p,n);
  if(nm=='play sound')return h+sndCard(p,n);
- const ks=Object.keys(q).filter(k=>k!='nextResponse'&&!isN(q[k])&&!HID.has(k));
+ const ks=pkeys(n);
  if(nm=='set behavior property'&&!('relative'in q))ks.push('relative');
- for(const k of ks){const v=k in q?q[k]:false,f=pfx(n,k),s=sfx(n,k);
+ for(const k of ks){const v=pval(n,k)??false,f=pfx(n,k),s=sfx(n,k);
+  if(isCol(v)){h+=`<span class="tx">${k=='foregroundColor'?'text':k=='backgroundColor'?'background':human(k)}</span><input type="color" class="swatch" data-col data-p="${p}" data-k="${esc(k)}" value="${colHex(v)}">`;continue}
   if(f)h+=`<span class="tx">${f}</span>`;
   h+=chip(show(n,k,v),`data-a="pc" data-p="${p}" data-k="${esc(k)}"`);
   if(s)h+=`<span class="tx">${s}</span>`}
@@ -130,7 +142,7 @@ function kids(p,n){const q=n.params||{};let o='';
  const sub=(k,l)=>{o+=`<div class="kid">${l?`<div class="kl">${l}</div>`:''}${chain(p+'.params.'+k,q[k])}</div>`};
  if(isN(q.then))sub('then','Then');else if(n.name=='if')o+=ghost('set',p+'.params.then','Add then');
  if(isN(q.else))sub('else','Otherwise');else if(n.name=='if')o+=ghost('else',p,'Add otherwise');
- if(isN(q.body))sub('body','');else if(['act on','repeat','infinite repeat'].includes(n.name))o+=ghost('set',p+'.params.body');
+ if(isN(q.body))sub('body','');else if(['act on','act on closest','act on other','repeat','infinite repeat'].includes(n.name)||q.action=='perform response')o+=ghost('set',p+'.params.body');
  for(const k of Object.keys(q))if(isN(q[k])&&!['nextResponse','condition','then','else','body'].includes(k))sub(k,lab(k));
  return o}
 function chain(p,n){let o='';
@@ -227,7 +239,8 @@ function vEx(){const v=xget(),d=view.st.length,title=d?'MODIFY NESTED EXPRESSION
  if(t=='number')cards=xcard('value','value',xval(v));
  else if(t=='variable'||t=='ticker'){const id=v.params?.variableId?.id??v.params?.variableId;
   cards=`<div class="pcard"><div class="pt" style="cursor:default">${t}</div><div class="pv2"><select id="xvar" class="pin">${vars().map(([i,n])=>`<option value="${esc(i)}"${i==id?' selected':''}>${esc(n)}</option>`).join('')}</select></div></div>`}
- else{const p=v?.params||{},ks=Object.keys(p),sch=(XS[t]||[]).map(a=>a[0]),keys=[...sch.filter(k=>k in p),...ks.filter(k=>!sch.includes(k))],lab=Object.fromEntries((XS[t]||[]).map(a=>[a[0],a[1]]));
+ else{const p=v?.params||{},ks=Object.keys(p),sch=(XS[t]||[]).map(a=>a[0]),keys=[...sch.filter(k=>k in p),...ks.filter(k=>!sch.includes(k))].filter(k=>!(t=='behavior property'&&(k=='behaviorId'||k=='propertyName'))),lab=Object.fromEntries((XS[t]||[]).map(a=>[a[0],a[1]]));
+  if(t=='behavior property')cards+=`<div class="pad rw"><button class="chip" data-a="xbp" data-k="behaviorId">${esc(RULES.beh(p.behaviorId,p.propertyName))}</button><button class="chip" data-a="xbp" data-k="propertyName">${esc(RULES.pl(p.propertyName))}</button></div>`;
   keys.forEach((k,i)=>{cards+=(i&&i==1&&sch.length==2&&t!='random'?`<div class="xsw"><button class="rnd" data-a="xswap" aria-label="Swap">${ic('swap')}</button></div>`:'')+xcard(k,lab[k]||human(k),p[k])});
   if(!keys.length)cards='<p class="mut pad">This expression has no parameters.</p>'}
  return head+`<div class="rbody"><div class="pad" style="text-align:center">${xbtn('xwrap','','Wrap in expression')}</div><div class="pad"><span class="mut">Set to: </span>${xbtn('xtype','',esc(xname(t)))}</div><div class="pad">${cards}</div><div class="pad">${xbtn('xrawo','','Edit as JSON')}</div></div>`}
@@ -237,6 +250,7 @@ let xrecent=[];
 function xact(a,d,b){
  if(a=='expr'){view={v:'ex',p:d.p,k:d.k,st:[]};return paint()}
  if(a=='xback'){if(view.st.length){view.st.pop();return paint()}view={v:'edit'};return sync()}
+ if(a=='xbp'){const q=xget()?.params;if(q)pickProp(b,q,d.k,'set behavior property',sync);return}
  if(a=='xo'){const v=xget(),p=v?.params;if(!p)return;if(typeof p[d.xk]=='number'){/* constants edit inline; the flask turns them into an expression */}view.st.push(d.xk);return paint()}
  if(a=='xtype'){view={...view,v:'xt'};return paint()}
  if(a=='xtback'){view={...view,v:'ex'};return paint()}
@@ -262,12 +276,12 @@ function xin(t){ // edits typed into the expression sheet
  if('xs'in t.dataset){const p=xget()?.params;if(p){p[t.dataset.xs]=t.value;sync()}return}
  if(t.id=='xvar'){const v=xget();if(v?.params)v.params.variableId=vref(t.value);return sync()}}
 
-function paint(){const e=root(),dim=$('#redim'),pp=$('#repop');
+function paint(){const e=root(),dim=$('#redim'),pp=$('#repop'),was=!e.hidden;
  if(view&&view.v!='pick'&&!cur())view=null;
  e.hidden=dim.hidden=!view;
- if(view){const y=e.querySelector('.rbody')?.scrollTop||0,same=e.dataset.v==view.v;
+ if(view){const y=e.querySelector('.rbody')?.scrollTop||0,same=e.dataset.v==view.v,key=JSON.stringify([view.v,view.kind,view.p,view.k,view.st]),fade=crossfade(e,was&&e.dataset.k!=key);e.dataset.k=key;
   e.innerHTML=view.v=='edit'?vEdit():view.v=='pick'?vPick():view.v=='menu'?vMenu():view.v=='tags'?vTags():view.v=='ex'?vEx():view.v=='xt'?vXt():vText();if(!same)e.dataset.x=e.dataset.x=='a'?'b':'a';e.dataset.v=view.v;
-  const b=e.querySelector('.rbody');if(b&&same)b.scrollTop=y;
+  const b=e.querySelector('.rbody');if(b&&same)b.scrollTop=y;fade();
   if(view.v=='text')setTimeout(()=>{const t=$('#retx');if(t){t.focus();t.select&&t.select()}},60)}
  pp.hidden=!pop;
  if(pop){const r=pop.r,left=Math.max(8,Math.min(r.left,innerWidth-230)),top=r.bottom+4;
@@ -294,16 +308,55 @@ function choose(name){const v=view,p=v.path;let par,k;
   else if(v.mode=='before'){const x=newR(name);x.params.nextResponse=n;par[k]=x}
   else if(v.mode=='replace'){const x=newR(name);if(q.nextResponse)x.params.nextResponse=q.nextResponse;par[k]=x}}
  view={v:'edit'};sync()}
-function pc(el){const p=el.dataset.p,k=el.dataset.k,n=at(p);if(!isN(n))return;const q=n.params||={},v=k in q?q[k]:false;
+// ---- engine metadata: parameter names/types and behavior ids read from libcastle-core ----
+const COL={r:0.14117,g:0.13333,b:0.20392,a:1},COLB={r:0.89019,g:0.90196,b:1,a:1};
+// every parameter a node can take, with its default, so unset ones are still editable
+const SPEC={create:{entryId:'',coordinateSystem:'relative position',xOffset:0,yOffset:0,angle:0,distance:0,xAbsolute:0,yAbsolute:0,depth:'in front of all actors',action:'none'},
+ 'create text':{content:'',foregroundColor:COL,backgroundColor:COLB,action:'dismiss'},
+ 'act on':{relation:'all',tag:''},'act on closest':{relation:'all',tag:''},
+ 'save variable to scoped leaderboard':{variableId:'',scope:'global',dailyScopeTimezone:'',customScope:0},
+ 'show scoped leaderboard':{variableId:'',type:'high',label:'',scope:'global',dailyScopeTimezone:'',customScope:0},
+ 'show leaderboard':{variableId:'',type:'high',label:''},'send player to card':{card:{}},
+ 'set layer visible':{layer:1,visible:true},'is layer visible':{layer:1},'is in screen':{screenType:'feed'},
+ 'play song':{loop:false,quantize:false},'stop track':{trackIndex:0},'mute track':{trackIndex:0},'unmute track':{trackIndex:0},'set clock tempo':{tempo:120},exists:{actor:{kind:'self',tag:''}}};
+const WHEN={create:{xOffset:q=>q.coordinateSystem=='relative position',yOffset:q=>q.coordinateSystem=='relative position',angle:q=>q.coordinateSystem=='relative angle and distance',distance:q=>q.coordinateSystem=='relative angle and distance',xAbsolute:q=>q.coordinateSystem=='absolute position',yAbsolute:q=>q.coordinateSystem=='absolute position'}};
+for(const k of['save variable to scoped leaderboard','show scoped leaderboard'])WHEN[k]={dailyScopeTimezone:q=>q.scope=='daily',customScope:q=>q.scope=='scoped'};
+const pval=(n,k)=>n.params?.[k]??SPEC[n.name]?.[k];
+function pkeys(n){const q=n.params||{},sp=SPEC[n.name]||{},w=WHEN[n.name]||{},eff={...sp,...q};
+ return[...new Set([...Object.keys(sp),...Object.keys(q)])].filter(k=>k!='nextResponse'&&!isN(q[k])&&!HID.has(k)&&k!='colorsAreCustomized'&&(!w[k]||w[k](eff)))}
+const isCol=v=>v&&typeof v=='object'&&['r','g','b'].every(k=>typeof v[k]=='number');
+const colHex=c=>'#'+[c.r,c.g,c.b].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('');
+// parameters the engine reads as expressions: these open the expression editor, never raw JSON
+const EXPR=new Set(['xOffset','yOffset','angle','distance','xAbsolute','yAbsolute','probability','lerp','speed','seed','setToValue','byValue','changeBy','duration','count','value','frame','layer','tempo','customScope','lhs','rhs']);
+const PICKS={coordinateSystem:['relative position','relative angle and distance','absolute position'],depth:['in front of all actors','in front of this actor','behind this actor','behind all actors'],relation:['all','creator','created'],screenType:[['feed','in a feed'],['editor','in the editor']],trackIndex:[[0,'track 1'],[1,'track 2'],[2,'track 3'],[3,'track 4']]};
+function picks(n,k){
+ if(k=='action'&&n.name=='create')return[['none','nothing'],['perform response','perform a response on the new actor']];
+ if(k=='action'&&n.name=='create text')return[['dismiss','dismisses when tapped'],['none','does nothing when tapped'],['perform response','performs a response when tapped']];
+ if(k=='scope'&&/leaderboard/.test(n.name))return[['global','global'],['daily','daily'],['scoped','a custom scope']];
+ if(k=='type'&&/leaderboard/.test(n.name))return[['high','high scores'],['low','low scores']];
+ return PICKS[k]?.map(x=>Array.isArray(x)?x:[x,x])}
+// behaviors and the properties that "modify" can reach
+const PROPS={1:['x','y','angle','widthScale','heightScale','visible','relativeToCamera'],7:['vx','vy','angularVelocity','density'],13:['vx','vy','rotationsPerSecond'],6:['bounciness'],8:['gravity'],9:['isRotationAllowed'],10:['motionSlowdown','rotationSlowdown'],11:['friction'],12:['maximumSpeed'],14:['speed'],15:[],21:['speed','turnFriction'],18:['value','minValue','maxValue'],19:['content','visible','order','fontSize','fontSizeScale','opacity'],20:['currentFrame','initialFrame','framesPerSecond','loopStartFrame','loopEndFrame','opacity'],24:['zoom','angle'],25:['acceleration'],30:['backgroundColorEnabled','borderEnabled','shadowEnabled','borderRadius','borderWidth','dropShadowOffsetX','dropShadowOffsetY','dropShadowOpacity','dropShadowRotatesWithActor']};
+// ids the engine can switch on and off
+const TOGGLE=[1,5,6,7,8,9,10,11,12,13,14,15,17,18,19,20,21,22,24,25,30];
+function behItems(n){return(n=='enable behavior'||n=='disable behavior'?TOGGLE:Object.keys(PROPS).map(Number).filter(i=>PROPS[i].length)).map(i=>[i,RULES.beh(i)]).sort((a,b)=>a[1].localeCompare(b[1]))}
+function popup(el,items,cur,fn){pop={items,cur,fn,r:el.getBoundingClientRect()};paint()}
+function pickProp(el,q,k,name,done){
+ if(k=='behaviorId')return popup(el,behItems(name),q.behaviorId,v=>{q.behaviorId=+v;if(q.propertyName!=null&&!PROPS[+v]?.includes(q.propertyName))q.propertyName=PROPS[+v]?.[0]||'';done()});
+ popup(el,(PROPS[q.behaviorId]||[]).map(p=>[p,RULES.pl(p)]),q.propertyName,v=>{q.propertyName=v;done()})}
+function pc(el){const p=el.dataset.p,k=el.dataset.k,n=at(p);if(!isN(n))return;const q=n.params||={},v=pval(n,k)??false;
+ if(k=='behaviorId'||k=='propertyName')return pickProp(el,q,k,n.name,sync);
+ const opts=picks(n,k);if(opts)return popup(el,opts,v,x=>{q[k]=typeof v=='number'?+x:x;sync()});
+ if(k=='card')return popup(el,[...document.querySelectorAll('#card option')].map(o=>[o.value,o.textContent]),v.cardId,x=>{q.card={...q.card,cardId:x};sync()});
+ if(k=='actor')return popup(el,['self','closest','other','creator','teller'].map(x=>[x,x]),v.kind,x=>{let tag=v.tag||'';if(x=='closest')tag=prompt('With which tag? (empty = any)',tag)??tag;q.actor={kind:x,tag};sync()});
+ if(EXPR.has(k)&&(typeof v=='number'||v?.expressionType)){q[k]=v;view={v:'ex',p,k,st:[]};pop=null;return paint()}
  if(typeof v=='boolean'){q[k]=!v;return sync()}
  let o=null;
  if(k=='variableId'&&(typeof v=='string'||typeof v?.id=='string'))o={items:vars(),cur:typeof v=='object'?v.id:v,ty:typeof v=='object'?'vref':'str'};
  else if(k=='entryId')o={items:bps().map(([i,e])=>[i,e.title||i]),cur:v,ty:'str'};
  else if(k=='comparison')o={items:CMPN.map(c=>[c,CMPT[c]]),cur:v,ty:'str'};
  else if(k=='intervalType')o={items:[['second','seconds'],['beat','beat'],['bar','bar']],cur:v,ty:'str'};
- else if(k=='scope'&&typeof v=='string'&&/leaderboard/.test(n.name))o={items:[['user','user (per player)'],['deck','deck (shared)']],cur:v,ty:'str'};
  else if(k=='control'&&n.name=='set shared ownership')o={items:[['session','session controlled'],['player','player controlled']],cur:v,ty:'str'};
- else if(k=='action'&&n.name=='create text')o={items:[['dismiss','dismisses when tapped'],['none','does nothing when tapped']],cur:v,ty:'str'};
  if(o){if(!o.items.length)return say('Nothing to choose from yet');pop={...o,p,k,r:el.getBoundingClientRect()};return paint()}
  view={v:'text',p,k,ty:typeof v=='number'?'num':typeof v=='string'?'str':'json'};paint()}
 function done(){const v=view,n=at(v.p);if(!isN(n))return;let x=$('#retx').value;
@@ -342,9 +395,12 @@ function root(){let e=$('#re');if(e)return e;
  document.body.insertAdjacentHTML('beforeend','<div id="redim" hidden></div><div id="re" hidden></div><div id="repop" hidden></div>');e=$('#re');
  e.onclick=ev=>{const b=ev.target.closest('button');if(b&&b.dataset.a)act(b)};
  $('#repop').onclick=ev=>{const b=ev.target.closest('button[data-a="popv"]');if(!b){pop=null;return paint()}
+  if(pop.fn){const f=pop.fn;pop=null;f(b.dataset.v);return paint()}
   const{p,k,ty}=pop,n=at(p);pop=null;if(isN(n)){const q=n.params||={};q[k]=ty=='vref'?{...q[k],id:b.dataset.v,scope:vscope(b.dataset.v)}:b.dataset.v}sync()};
  $('#redim').onclick=()=>act({dataset:{a:view?.v=='edit'?'close':'back'}});
- e.onchange=ev=>{const t=ev.target;if(view?.v=='ex')return xin(t);if(t.classList.contains('sndfile'))return sndUpload(t.files[0]);
+ e.onchange=ev=>{const t=ev.target;
+ if('col'in t.dataset){const m=at(t.dataset.p),k=t.dataset.k;if(!isN(m))return;const h=t.value,q=m.params||={};q[k]={r:parseInt(h.slice(1,3),16)/255,g:parseInt(h.slice(3,5),16)/255,b:parseInt(h.slice(5,7),16)/255,a:pval(m,k)?.a??1};if(m.name=='create text')q.colorsAreCustomized=true;return sync()}
+ if(view?.v=='ex')return xin(t);if(t.classList.contains('sndfile'))return sndUpload(t.files[0]);
  if('sid'in t.dataset){const m=at(t.dataset.p),v=t.value.trim();if(!isN(m))return;if(v&&!/^[\w-]+$/.test(v))return say('That is not a sound id');(m.params||={}).uploadUrl=v?`https://audio.castle.xyz/${v}.mp3`:'';m.params.recordingUrl='';return sync()}
  if('num'in t.dataset){const m=at(t.dataset.p);if(t.value.trim()===''||isNaN(+t.value))return paint();if(isN(m)){(m.params||={})[t.dataset.k]=+t.value;sync()}return}const n=view&&view.v=='snd'?at(view.p):null;if(!isN(n))return;
   if(t.dataset.snd){const v=+t.value;if(t.value.trim()===''||isNaN(v))return paint();n.params[t.dataset.snd]=v;sync()}else if(t.dataset.sndb){n.params[t.dataset.sndb]=t.checked;sync()}};

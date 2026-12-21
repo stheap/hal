@@ -17,7 +17,7 @@ if(tab=='layout')h=`<div class="sec"><div class="row"><label>Background</label><
 if(tab=='clock')h=`<div class="sec">${Object.keys(ck).filter(k=>typeof ck[k]=='number').map(k=>`<div class="row"><label>${esc(k.replace(/([A-Z])/g,' $1').toLowerCase())}</label><input data-clock="${esc(k)}" value="${ck[k]}"></div>`).join('')}</div>`;
 return`<div class="sh"><button data-close>${ic('x')}</button><b>Tools</b><span style="width:28px"></span></div><div class="tabs">${['deck','layout','clock'].map(t=>`<button data-tab="${t}" class="${t==tab?'on':''}">${t}</button>`).join('')}</div><div class="body">${h}</div>`}
 const lib=()=>`<div class="sh"><b>Library</b><button data-close>${ic('x')}</button></div><div class="body">${[['empty','hatch','Empty blueprint','Actor with no artwork or behavior'],['text','text','Text','Actor that displays text']].map(([k,i,t,d])=>`<button class="lib" data-new="${k}">${ic(i)}<span><b>${t}</b><br>${d}</span></button>`).join('')}</div>`;
-function draw(){const el=$('#sheet');if(sheet=='bp'&&!isBp(L()[cur]))sheet='';el.hidden=!sheet;if(!sheet)return;const y=el.querySelector('.body')?.scrollTop||0;el.innerHTML=sheet=='bp'?sheetBp():sheet=='tools'?sheetTools():lib();const b=el.querySelector('.body');b.scrollTop=y;if(sheet=='bp')art()}
+function draw(){const el=$('#sheet'),was=!el.hidden;if(sheet=='bp'&&!isBp(L()[cur]))sheet='';el.hidden=!sheet;if(!sheet)return;const y=el.querySelector('.body')?.scrollTop||0;const key=JSON.stringify([sheet,tab,cur]),fade=crossfade(el,was&&el.dataset.k!=key);el.dataset.k=key;el.innerHTML=sheet=='bp'?sheetBp():sheet=='tools'?sheetTools():lib();const b=el.querySelector('.body');b.scrollTop=y;if(sheet=='bp')art();fade()}
 function all(){chrome();draw();render();bar()}
 function open_(s,t){sheet=s;tab=t;taDirty=false;draw();const b=$('#sheet .body');if(b)b.scrollTop=0}
 let stripDrag=0;
@@ -84,9 +84,11 @@ addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue
 new ResizeObserver(()=>size()).observe($('#stage'));
 (async()=>{try{const d=await call('/api/deck'),s=$('#card');for(const c of d.cards){const o=document.createElement('option');o.value=c.id;o.textContent=c.title||c.id;s.appendChild(o)}if(!d.cards.length)return say('This deck has no cards.');s.value=d.current||d.cards[0].id;openCard(s.value)}catch(e){say(e.message)}})();
 // our own picker: every <select> opens this instead of the browser's popup, then fires its usual change event
+// fade an overlay out, then drop it (opening stays instant)
+function fadeRm(el){el.style.pointerEvents='none';el.animate({opacity:0},{duration:150,fill:'forwards'}).onfinish=()=>el.remove()}
 function picker(el){document.getElementById('pk')?.remove();const p=document.createElement('div');p.id='pk';
 p.innerHTML='<div class="pkl">'+[...el.options].map((o,i)=>`<button data-i="${i}" class="${i==el.selectedIndex?'on':''}"><span>${esc(o.textContent)}</span>${i==el.selectedIndex?ic('check','s'):''}</button>`).join('')+'</div>';
-p.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!=p)return;p.remove();if(b&&+b.dataset.i!=el.selectedIndex){el.selectedIndex=+b.dataset.i;el.dispatchEvent(new Event('change',{bubbles:true}))}};
+p.onclick=e=>{const b=e.target.closest('button');if(!b&&e.target!=p)return;fadeRm(p);if(b&&+b.dataset.i!=el.selectedIndex){el.selectedIndex=+b.dataset.i;el.dispatchEvent(new Event('change',{bubbles:true}))}};
 document.body.appendChild(p);p.querySelector('.on')?.scrollIntoView({block:'center'})}
 for(const type of['mousedown','click','keydown'])document.addEventListener(type,e=>{const s=e.target.closest?.('select');if(!s||(type=='keydown'&&e.key!='Enter'&&e.key!=' '))return;e.preventDefault();if(type!='mousedown'&&!s.disabled){s.blur();picker(s)}},true);
 // drag the top of any bottom menu (its buttons too) to resize it, within limits
@@ -110,7 +112,7 @@ function tagSec(v){const on=tagList(v),rest=allTags().filter(t=>!on.includes(t))
  }
 function tagPop(anchor,current,pick){const have=tagList(current),p=document.createElement('div');p.id='tpk';anchor.classList.add('sel');
 p.innerHTML='<div class="tpb"><input placeholder="Add or filter..." autocomplete="off"><div class="tpl"></div></div>';document.body.appendChild(p);
-const box=p.firstChild,inp=box.firstChild,list=box.lastChild,close=()=>{p.remove();anchor.classList.remove('sel')},take=n=>{close();pick(n)};
+const box=p.firstChild,inp=box.firstChild,list=box.lastChild,close=()=>{fadeRm(p);anchor.classList.remove('sel')},take=n=>{close();pick(n)};
 const fill=()=>{const q=tagList(inp.value)[0]||'',rows=allTags().filter(t=>!have.includes(t)&&t.toLowerCase().includes(q.toLowerCase()));
  list.innerHTML=(q&&!rows.includes(q)&&!have.includes(q)?`<button data-t="${esc(q)}">Add <b>${esc(q)}</b></button>`:'')+rows.map(t=>`<button data-t="${esc(t)}">${esc(t)}</button>`).join('')};
 inp.oninput=fill;inp.onkeydown=e=>{if(e.key=='Enter'){const n=tagList(inp.value)[0];if(n)take(n)}};
