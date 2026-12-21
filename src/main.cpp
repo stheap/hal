@@ -18,6 +18,7 @@
 #include "cmd/fp.hpp"
 #include "cmd/grep.hpp"
 #include "cmd/docs.hpp"
+#include "cmd/udev.hpp"
 #include "core/config.hpp"
 #include "core/typo.hpp"
 #include "core/ui.hpp"
@@ -57,6 +58,7 @@ static void printHelp() {
         "record and share your work\n"
         "   status                        uncommitted changes and unpushed commits\n"
         "   grep [-a] <text>              search rules, text, tags and variables (-a = every local deck)\n"
+        "   udev <thing>                  Castle's own API operations for testing: home, react, party, ...\n"
         "   docs [topic]                  Castle's docs offline: behaviors, rules, expressions, Lua API [-l list] [-s search]\n"
         "   diff                          show what changed since the last commit\n"
         "   commit -m <msg>               record your local edits\n"
@@ -90,7 +92,7 @@ static void printHelp() {
 
 // every command a person is expected to type, for "The most similar command is ..."
 static const std::vector<std::string> COMMANDS = {
-    "cd", "work", "ok", "clone", "new", "deck", "list", "ls", "find", "id", "config", "rm", "fp", "status", "grep", "diff", "docs",
+    "cd", "work", "ok", "clone", "new", "deck", "list", "ls", "find", "id", "config", "rm", "fp", "status", "grep", "diff", "docs", "udev",
     "commit", "push", "log", "revert", "deploy", "xl", "audio", "login", "logout", "whoami", "me", "serve", "publish", "unlist", "priv", "help"};
 
 static int notACommand(const std::string& cmd) {  // like git: say so, then offer the closest commands
@@ -135,6 +137,7 @@ static int dispatch(std::vector<std::string> a) {
     if (cmd == "status") return statusCmd();  // local only
     if (cmd == "diff") return diffCmd();
     if (cmd == "grep") return grepCmd(a);  // local only
+    if (cmd == "udev") return udevCmd(a);  // needs login, never touches a deck
     if (cmd == "docs" || cmd == "doc") return docsCmd(a);  // local only, built-in Castle reference
     if (getToken().empty()) {  // first run: log in, then carry on (but report a mistyped command first)
         if (!similarTo(cmd, COMMANDS).empty()) return notACommand(cmd);

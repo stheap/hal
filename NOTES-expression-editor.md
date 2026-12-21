@@ -31,3 +31,8 @@
 - Tapping the flask/expression button on any expression-valued param opens the nested sheet editor (view `ex`): Wrap in expression, "Set to: [type]" chip -> category picker (view `xt`, recents first), operand cards with number box and -/+, flask to nest, swap arrows for binary ops, "Edit as JSON" fallback per node. Edits apply live and go through commit() so undo/redo work.
 - Param names in XS are VERIFIED only for number, variable, random, behavior property and + - * / % ^ (lhs/rhs). Everything else (choose a/b, weighted choose aWeight/bWeight, gauss mean/sigma, clamp value/min/max, mix a/b/mix, smooth, log base/value, unary `value`, perlin x/y) is a GUESS; existing keys in a saved deck are kept and shown as-is. Check against decks saved from the real app.
 - Not exercised in a browser yet. Backups: rules.js.bak-preexpr, core.js.bak-preexpr, ~/castle-re/hal.installed-before-expr.bak.
+
+## hal udev (2026-12-21)
+Operations taken from the app bundle (extract with ~/castle-re/g3.py -> g3small.txt). Field sets verified live with read-only queries; mutations checked by validation errors only.
+- home = paginateFeed(feedId: "for_you"); rows = exploreFeeds(apiVersion: 13, hubPanelSpecVersion: 2, ...); paginateFeed returns [Deck].
+- deck reactions: toggleReaction(deckId, reactionId, enabled) -> [Reaction{reactionId count isCurrentUserToggled}] (not in the bundle, found via "Did you mean" validation errors).

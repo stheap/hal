@@ -58,6 +58,7 @@ add_executable(hal
   src/cmd/fp.cpp
   src/cmd/grep.cpp
   src/cmd/docs.cpp
+  src/cmd/udev.cpp
   src/core/rules.cpp
   src/audio/hph.cpp
   src/editor/server.cpp
