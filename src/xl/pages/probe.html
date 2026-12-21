@@ -1,0 +1,27 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><meta name=color-scheme content=dark><meta name=theme-color content="#141218">
+<title>XLoader probe</title>
+<style>body{margin:0;padding:12px;background:#141218;color:#e6e0e9;font:13px monospace}canvas{width:100%;height:220px;display:block;background:#000;border-radius:14px;outline:0}pre{white-space:pre-wrap;word-break:break-word;color:#cac4d0}</style>
+<canvas id=canvas tabindex=-1></canvas><button id=go style="margin:8px 0;padding:8px 14px;border-radius:10px;border:1px solid #49454f;background:#211f26;color:#e6e0e9" onclick="L('focus/click');canvas.focus();canvas.click()">click canvas</button><pre id=l></pre>
+<script>
+const L=t=>{l.textContent+=t+'\n'};
+const iso=crossOriginIsolated&&typeof SharedArrayBuffer!='undefined',V=iso?'main':'nothread';
+L('crossOriginIsolated='+crossOriginIsolated+' -> variant '+V);
+const f0=window.fetch;window.fetch=function(u){L('fetch '+(u.url||u));return f0.apply(this,arguments).then(r=>{L('  -> '+r.status);return r})};
+const xo=XMLHttpRequest.prototype.open;XMLHttpRequest.prototype.open=function(m,u){L('xhr '+m+' '+u);this.addEventListener('loadend',()=>L('  -> '+this.status+' '+u));return xo.apply(this,arguments)};
+const seen={};const J=v=>{try{return JSON.stringify(v).slice(0,400)}catch(e){return String(v)}};
+const CS={authToken:null,deckId:new URLSearchParams(location.search).get('deck')||'probe-deck',variables:null,nextCardSceneData:null,creatorUsername:'me',isFocused:true,
+ dataRequest:(id,u)=>L('Castle.dataRequest #'+id+' '+u),graphqlPostRequest:(id,b)=>L('Castle.graphqlPostRequest #'+id+' '+b.slice(0,600)),
+ navigateToCardId:i=>L('Castle.navigateToCardId '+i),navigateToDeckId:i=>L('Castle.navigateToDeckId '+i),openDownloadAppLink:()=>L('Castle.openDownloadAppLink')};
+window.Castle=new Proxy(CS,{get:(t,k)=>{if(typeof k=='string'&&!seen[k]){seen[k]=1;L('Castle.'+k+(k in t?' read (first)':' read (missing)'))}return t[k]},set:(t,k,v)=>{L('Castle.'+k+' = '+J(v));t[k]=v;return true}});
+window.Module={canvas:document.getElementById("canvas"),print:t=>L('out: '+t),printErr:t=>L('err: '+t),onAbort:w=>L('ABORT '+w),
+ locateFile:p=>{L('locateFile '+p);return '/player/'+V+'/'+p},onRuntimeInitialized:()=>L('runtime initialized')};
+onerror=(m,s,n)=>L('error: '+m+' ('+String(s||'').split('/').pop()+':'+n+')');
+addEventListener('unhandledrejection',e=>L('rejection: '+((e.reason&&e.reason.message)||e.reason)));
+const boot=()=>{const s=document.createElement('script');s.src='/player/'+V+'/castle-core.js';
+s.onerror=()=>L('castle-core.js is not cached yet. Run: hal engine update');document.head.appendChild(s)};
+const q=new URLSearchParams(location.search);
+fetch('/api/play'+(q.get('card')?'?id='+encodeURIComponent(q.get('card')):'')).then(r=>r.json()).then(j=>{
+ if(j.error){L('scene: '+j.error);return boot()}
+ CS.deckId=j.deckId;CS.variables=JSON.stringify(j.variables||[]);CS.nextCardSceneData=JSON.stringify(j.scene);
+ L('scene loaded for card '+j.cardId+' ('+CS.nextCardSceneData.length+' bytes), '+(j.variables||[]).length+' variables');boot()}).catch(e=>{L('scene fetch failed: '+e);boot()});
+</script>
